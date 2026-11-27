@@ -1,0 +1,61 @@
+name: Agent Auto Merge
+
+# 再利用ワークフロー。エージェントが作った PR に、自動マージ (squash) を設定する。
+# マージは、ブランチ保護の必須チェックがすべて通ったときに GitHub が行う。1 つでも落ちれば止まる。
+#
+# 呼び出し側の例 (.github/workflows/auto-merge.yml):
+#
+#   on:
+#     pull_request:
+#       types: [opened, reopened, ready_for_review, synchronize]
+#   permissions:
+#     contents: write
+#     pull-requests: write
+#   jobs:
+#     auto-merge:
+#       uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@v1
+#
+# 前提: リポジトリの設定で「Allow auto-merge」を有効にし、base のブランチに必須チェックを設定する。
+# 必須チェックがないと、即座にマージされる。
+
+on:
+  workflow_call:
+    inputs:
+      base-branch:
+        description: 自動マージの対象にする PR の向き先
+        type: string
+        default: develop
+      head-prefixes:
+        description: 対象にする head ブランチの接頭辞 (空白区切り)
+        type: string
+        default: agent/
+
+jobs:
+  enable:
+    # fork からの PR とドラフトは対象外。
+    if: |
+      github.event.pull_request.base.ref == inputs.base-branch &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Enable auto-merge for agent branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PREFIXES: ${{ inputs.head-prefixes }}
+        run: |
+          for prefix in $PREFIXES; do
+            case "$HEAD_REF" in
+              "$prefix"*)
+                gh pr merge --auto --squash "$PR_URL"
+                exit 0
+                ;;
+            esac
+          done
+          echo "Not an agent branch: $HEAD_REF"
