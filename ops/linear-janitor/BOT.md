@@ -4,9 +4,9 @@
 
 ## 手順
 
-設定ファイルは `~/.orca/bots/ops/linear-janitor.json` (以下 `<設定>`)。
+bot のフォルダで実行する。道具は `kit/ops/linear-janitor/janitor.mjs` (以下 `<道具>`)、設定は `linear-janitor.json` (以下 `<設定>`)。
 
-1. 候補を読む: `node <このフォルダ>/janitor.mjs check --config <設定> --json`
+1. 候補を読む: `node <道具> check --config <設定> --json`
    - 候補が 0 件なら、「候補なし」とだけ報告して終える。
 2. 候補を 1 件ずつ確かめる (Linear の Issue とコメントを読む)。次のどれかに当たれば、**消さない**。
    - 開いている PR がひも付いている
@@ -14,7 +14,7 @@
    - 説明かコメントに、残したい意図がある (「記録」「あとで見返す」「残す」など)
    - 判断に迷う
 3. 消さないと決めた Issue のうち、ずっと残すべきものには `keep` のラベルを付ける。迷ったものはラベルを付けず、「Needs you」で人に聞く。
-4. 残りを消す: `node <このフォルダ>/janitor.mjs delete --config <設定> --ids <ID をカンマ区切り> --yes`
+4. 残りを消す: `node <道具> delete --config <設定> --ids <ID をカンマ区切り> --yes`
    - スクリプトは、その時点でも候補であるものだけを消す。
 5. 報告する。
 

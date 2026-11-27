@@ -44,7 +44,7 @@ dependencies:
 - 作業のまとまりは Project で、承認は Project の状態で表す (Planned = Manager の提案、In Progress = 人の承認)。標準の Project の状態で足りる。Cycle は使わなくてよい。
 - Workflow の GitHub の自動化: コミットか PR で In Progress、マージで Done。ブランチ名かコミットに Issue のキー (`xcl-12` など) があれば動く。
 - ラベルを作る: `human:decision`、`human:task`、`local-db`、`keep`。
-- 自動アーカイブを最短 (1 か月) にする。閉じた Issue は、ops の bot の linear-janitor が決まりに従って消す ([`ops/README.md`](../ops/README.md))。新しいチームは、bot のフォルダの設定 (`~/.orca/bots/ops/linear-janitor.json`) に足す。
+- 自動アーカイブを最短 (1 か月) にする。閉じた Issue は、ops の bot の linear-janitor が決まりに従って消す ([`ops/README.md`](../ops/README.md))。新しいチームは、bot のフォルダの設定 (`linear-janitor.json`) に足す。
 
 ## 7. Orca の設定
 
