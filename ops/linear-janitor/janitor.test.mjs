@@ -136,3 +136,18 @@ test('main: API キーをログに出さない', async () => {
   await main(['check', '--json'], { env: { LINEAR_API_KEY: 'secret-123' }, log: (l) => out.push(l), teams });
   assert.ok(!out.join('\n').includes('secret-123'));
 });
+
+test('シンボリックリンク経由で実行しても動く', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { symlinkSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'janitor-link-'));
+  const link = join(dir, 'kit');
+  symlinkSync(new URL('../..', import.meta.url).pathname, link);
+  const r = spawnSync(process.execPath, [join(link, 'ops/linear-janitor/janitor.mjs'), 'check'], {
+    env: { ...process.env, LINEAR_API_KEY: 'k', LINEAR_JANITOR_CONFIG: '' },
+    encoding: 'utf8',
+  });
+  // 中身が動けば、設定の場所がないエラーで 2 になる (何もせずに 0 で終わらない)
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /設定ファイルの場所がありません/);
+});

@@ -17,10 +17,10 @@
 //   - deleteCanceled が false なら、Canceled の Issue は消さない
 // API キー: 環境変数 LINEAR_API_KEY、なければ ~/.config/agent-dev-kit/linear-api-key
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const ENDPOINT = 'https://api.linear.app/graphql';
 const DAY = 24 * 60 * 60 * 1000;
@@ -185,7 +185,17 @@ export async function main(argv = process.argv.slice(2), { env = process.env, lo
   return failed ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// 直接実行されたときだけ動かす。シンボリックリンク経由 (bot のフォルダの kit/) でも動くよう、実体のパスで比べる。
+export function isMain(metaUrl, argv1) {
+  if (!argv1) return false;
+  try {
+    return realpathSync(fileURLToPath(metaUrl)) === realpathSync(argv1);
+  } catch {
+    return false;
+  }
+}
+
+if (isMain(import.meta.url, process.argv[1])) {
   main().then(
     (code) => process.exit(code),
     (e) => {
