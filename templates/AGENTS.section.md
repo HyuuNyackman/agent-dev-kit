@@ -7,6 +7,7 @@
 | 項目 | 値 |
 |---|---|
 | Linear | チーム `<KEY>`、プロジェクト `<Project>` |
+| 承認 | 今の Cycle で Todo の Issue だけを、エージェントが実行する |
 | ワーカーのブランチ | `agent/<key>-<slug>`、`origin/develop` から作り、PR は `develop` 宛て (commit-rules) |
 | 確認のコマンド | `<pnpm lint>`、`<pnpm typecheck>`、`<pnpm test>`。DB を変えたら `<supabase test db>` |
 | マージ | `develop` へは、必須チェックが通ると自動。`develop → main` は人が見る |
