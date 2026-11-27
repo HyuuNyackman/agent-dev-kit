@@ -7,7 +7,7 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 
 | パス | 内容 | 配り方 |
 |---|---|---|
-| `skills/manager/` | Manager の手順 (`/manager`)、ワーカーの指示書 (`templates/`)、Cycle の承認のスクリプト (`scripts/approve-cycle.mjs`) | APM |
+| `skills/manager/` | Manager の手順 (`/manager`)、ワーカーの指示書 (`templates/`)、Project の説明のテンプレート (`templates/project.md`) | APM |
 | `skills/commit-rules/`、`skills/pr-rules/` | コミット・ブランチ・PR の規約 (`agent/<key>-<slug>`) | APM |
 | `.github/workflows/agent-auto-merge.yml` | エージェントの PR に自動マージを設定する再利用ワークフロー | `uses: ...@v1` |
 | `templates/AGENTS.section.md` | `AGENTS.md` に貼る運用の節 | コピー |
@@ -19,14 +19,14 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 
 ```text
 原案 → 要件整理 →【A: 要件の承認】→ 設計 →【B: 設計の承認 (重要なときだけ)】
-→ タスク分解 (受け入れ条件・テストケース、次の Cycle に Backlog で入れる)
-→【C: 人が Cycle の Issue を Todo に動かす = 計画の承認】
+→ Project を作り (Planned)、タスク分解 (受け入れ条件・テストケース)
+→【C: 人が Project を In Progress にする = 計画の承認】
 → 実装 + 単体テスト → PR → CI (検査・Claude のレビュー) → 自動マージ (develop)
 → (リスクの高いものだけ) 追加のレビュー・テスト
-→ Cycle の終わり: 報告 →【人が develop → main をマージ (リリース)】
+→ Project の Issue がすべて Done: 報告 →【人が develop → main をマージ (リリース)】
 ```
 
-人が見るのは、Cycle の始め (計画) と終わり (リリース) の 2 回。Issue の状態は Linear の GitHub 連携が動かす。
+人が見るのは、Project の始め (計画) と終わり (リリース) の 2 回。承認の後に Manager が足した Issue には `human:decision` が付き、人が外すまで動かない。Issue の状態は Linear の GitHub 連携が動かす。
 
 ## 役割
 
@@ -38,7 +38,7 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 | Reviewer | CI の Claude (必須) + ワーカー (任意、別のエージェント) | 仕様・セキュリティ・保守性の指摘 | — |
 | Tester | ワーカー (任意) | 独立の立場でテストを足す、不具合の報告 | — |
 | Scout | 定期実行 | 止まった Issue、CI の失敗の取りこぼしを報告 | — |
-| Reporter | 定期実行 (Cycle の終わり) | 進捗・残課題・次の Cycle の計画の案 | 次の計画 |
+| Reporter | 定期実行 (週次) | 進捗・残課題・次の Project の案 | 次の計画 |
 | 統合・マージ | GitHub (自動マージ) + 人 | `develop` へは自動、`main` へは人 | リリース |
 
 ## 版

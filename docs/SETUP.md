@@ -41,11 +41,9 @@ dependencies:
 
 ## 6. Linear の設定
 
-- チームの Cycle を有効にする (1〜2 週間)。終わらなかった Issue を次の Cycle に移す設定にする。
+- 作業のまとまりは Project で、承認は Project の状態で表す (Planned = Manager の提案、In Progress = 人の承認)。標準の Project の状態で足りる。Cycle は使わなくてよい。
 - Workflow の GitHub の自動化: コミットか PR で In Progress、マージで Done。ブランチ名かコミットに Issue のキー (`xcl-12` など) があれば動く。
 - ラベルを作る: `human:decision`、`human:task`、`local-db`。
-- Cycle の承認を楽にするため、Linear の個人の API キー (Settings › Security & access) を作り、シェルの環境変数 `LINEAR_API_KEY` に置く (コミットしない)。承認は次の 1 行:
-  `node .claude/skills/manager/scripts/approve-cycle.mjs --team <KEY>` (一覧を見るだけ) → `--yes` を付けて動かす。`human:*` の付いた Issue は動かさない。
 
 ## 7. Orca の設定
 
@@ -60,8 +58,8 @@ dependencies:
 
 小さな Issue 1 件で、次を確かめる。
 
-- [ ] ゲート A・B で Manager が止まって返事を待ち、ゲート C では Todo の Issue だけを起動する
-- [ ] Backlog の Issue では、ワーカーが起動しない
+- [ ] ゲート A・B で Manager が止まって返事を待ち、ゲート C では In Progress の Project の Issue だけを起動する
+- [ ] Planned の Project の Issue と、`human:*` の付いた Issue では、ワーカーが起動しない
 - [ ] ワーカーの worktree に `AGENTS.md` と `.claude/skills/manager` がある (setup の `apm install`)
 - [ ] ワーカーのブランチが `agent/<key>-<slug>` になり、コミットが commit-rules に従う
 - [ ] ワーカーが CI を待ち、失敗を直す
