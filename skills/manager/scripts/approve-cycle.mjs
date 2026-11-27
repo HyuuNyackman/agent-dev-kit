@@ -3,8 +3,8 @@
 // AI を使わない。依存パッケージなし (Node 18 以上の fetch)。
 //
 // 使い方:
-//   LINEAR_API_KEY=... node scripts/approve-cycle.mjs --team XCL            # 次の Cycle の一覧を出すだけ
-//   LINEAR_API_KEY=... node scripts/approve-cycle.mjs --team XCL --yes      # Todo に動かす
+//   LINEAR_API_KEY=... node .claude/skills/manager/scripts/approve-cycle.mjs --team XCL            # 次の Cycle の一覧を出すだけ
+//   LINEAR_API_KEY=... node .claude/skills/manager/scripts/approve-cycle.mjs --team XCL --yes      # Todo に動かす
 //   オプション: --cycle next|current|<番号> (既定 next)、--state <状態名> (既定 Todo)
 //
 // human:decision・human:task の付いた Issue は動かさない (エージェントが着手しないため)。
@@ -98,7 +98,7 @@ const UPDATE_ISSUE = `mutation($id: String!, $stateId: String!) {
 export async function main(argv = process.argv.slice(2), env = process.env, log = console.log) {
   const args = parseArgs(argv);
   if (args.help) {
-    log('使い方: node scripts/approve-cycle.mjs --team <KEY> [--cycle next|current|<番号>] [--state Todo] [--yes]');
+    log('使い方: node .claude/skills/manager/scripts/approve-cycle.mjs --team <KEY> [--cycle next|current|<番号>] [--state Todo] [--yes]');
     return 0;
   }
   const apiKey = env.LINEAR_API_KEY;
@@ -106,7 +106,13 @@ export async function main(argv = process.argv.slice(2), env = process.env, log 
 
   const { cycles } = await gql(apiKey, FIND_CYCLE, { filter: cycleFilter(args.team, args.cycle) });
   const cycle = cycles.nodes[0];
-  if (!cycle) throw new Error(`Cycle (${args.cycle}) が見つかりません`);
+  if (!cycle) {
+    const hint =
+      args.cycle === 'current'
+        ? '今は進行中の Cycle がありません。まだ始まっていない Cycle は --cycle next か番号で指定してください。'
+        : 'Linear のチームで Cycle が有効か、番号が正しいかを確かめてください。';
+    throw new Error(`Cycle (${args.cycle}) が見つかりません。${hint}`);
+  }
 
   const issues = [];
   let states = [];
