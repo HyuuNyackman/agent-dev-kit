@@ -44,6 +44,8 @@ dependencies:
 - チームの Cycle を有効にする (1〜2 週間)。終わらなかった Issue を次の Cycle に移す設定にする。
 - Workflow の GitHub の自動化: コミットか PR で In Progress、マージで Done。ブランチ名かコミットに Issue のキー (`xcl-12` など) があれば動く。
 - ラベルを作る: `human:decision`、`human:task`、`local-db`。
+- Cycle の承認を楽にするため、Linear の個人の API キー (Settings › Security & access) を作り、シェルの環境変数 `LINEAR_API_KEY` に置く (コミットしない)。承認は次の 1 行:
+  `node .claude/skills/manager/scripts/approve-cycle.mjs --team <KEY>` (一覧を見るだけ) → `--yes` を付けて動かす。`human:*` の付いた Issue は動かさない。
 
 ## 7. Orca の設定
 

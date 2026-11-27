@@ -14,7 +14,7 @@ disable-model-invocation: true
 2. Orca のコマンドの前に `orca skills get orchestration` を読む (実行ファイルは `ORCA_CLI_COMMAND`)。書式・待ち方・失敗の扱いは、そのガイドに従う。
 3. 設計・実装・テスト・レビューは、**Orca のワーカー**に任せる。自分のサブエージェントで代用しない。同時に動かすのは 3 つまで。
 4. 状態の正本は **Linear**。Orca の Run やタスクは、復旧できる一時的な情報。Issue の状態は Linear の GitHub 連携が動かす (コミットか PR で In Progress、マージで Done)。Manager は状態を変えない。
-5. **起動してよいのは、今の Cycle にあり、状態が Todo の Issue だけ。** Todo は人の承認の印。Manager は Issue を Todo に動かさない。
+5. **起動してよいのは、今の Cycle にあり、状態が Todo の Issue だけ。** Todo は人の承認の印。Manager は Issue を Todo に動かさない。Todo でも `human:decision`・`human:task` の付いた Issue は起動しない。
 6. bot として動いているときは、人への確認を「Needs you」に載せる。
 
 ## 手順
@@ -36,7 +36,13 @@ Linear に Project と Issue を作る (先に `list_issues` で重複を確か�
 - ラベル: `local-db` (ローカルの Supabase を使う)、`human:decision` (人の判断待ち)、`human:task` (人の作業が要る)
 - 新しいリポジトリでは、最初の Issue を「プロジェクト初期化」(`AGENTS.md`、scripts、テスト基盤、CI、ブランチ保護) にする。
 
-**計画の要約を人に見せる。** 人は Cycle の画面で、実行してよい Issue を Todo に動かす。それが承認。
+**計画の要約を人に見せる。** 人は、実行してよい Issue を Todo に動かす。それが承認。まとめて動かすには、人が次を実行する (AI を使わない。一覧を見せ、`--yes` で動かす):
+
+```text
+LINEAR_API_KEY=... node .claude/skills/manager/scripts/approve-cycle.mjs --team <KEY> [--cycle next|current|<番号>] [--yes]
+```
+
+Manager はこのスクリプトを実行しない (承認は人の操作)。
 
 ### 4. 実行
 

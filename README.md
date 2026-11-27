@@ -7,7 +7,7 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 
 | パス | 内容 | 配り方 |
 |---|---|---|
-| `skills/manager/` | Manager の手順 (`/manager`) と、ワーカーの指示書 (`templates/`) | APM |
+| `skills/manager/` | Manager の手順 (`/manager`)、ワーカーの指示書 (`templates/`)、Cycle の承認のスクリプト (`scripts/approve-cycle.mjs`) | APM |
 | `skills/commit-rules/`、`skills/pr-rules/` | コミット・ブランチ・PR の規約 (`agent/<key>-<slug>`) | APM |
 | `.github/workflows/agent-auto-merge.yml` | エージェントの PR に自動マージを設定する再利用ワークフロー | `uses: ...@v1` |
 | `templates/AGENTS.section.md` | `AGENTS.md` に貼る運用の節 | コピー |
