@@ -56,7 +56,7 @@ Linear に次を作る。先に `list_issues` で重複を確かめる。
 - Project (機能の単位) と Issue / Sub-issue。1 件 = 1 ワーカー = 1 PR で終わる大きさにする。
 - 各 Issue に書くもの: 目的 / **受け入れ条件** (チェックリスト) / **テストケース** / 触る範囲 / 依存 / ラベル。
   - テストケースは、ここで受け入れ条件から書く (実装を見る前のテスト設計)。正常系・異常系・権限 (本人・他人・未ログイン) を含める。Developer はこれをテストに落とす。
-- ラベル: `needs-db` (ローカルの Supabase を使う)、`needs-human` (人の判断・作業が要る)。
+- ラベル: `local-db` (ローカルの Supabase を使う)、`human:decision` (人の判断待ち)、`human:task` (人の作業が要る)。
 - 優先度と依存関係 (blocked by)。
 - 長い実装メモは、説明の末尾の折りたたみ `+++ Agent notes` に書く。
 - 新しいリポジトリでは、最初の Issue を必ず「プロジェクト初期化」にする (`AGENTS.md`、scripts、テスト基盤、CI、ブランチ保護)。
@@ -76,7 +76,7 @@ orca orchestration worker-start --environment local --task <task_id> \
 
 4. Linear の Issue を `In Progress` にして、ターンを終える。
 
-- `needs-db` のタスクは、**同時に 1 つだけ**動かす。
+- `local-db` のタスクは、**同時に 1 つだけ**動かす。
 - 途中で人の判断が要るタスク (課金・認証・RLS の方針など) は、起動の前に `gate-create --task <task_id> --question "<問い>"` で止め、人の返事を受けて `gate-resolve` する。
 
 ### 5. ワーカーが報告したとき (Issue ごと)
@@ -84,7 +84,7 @@ orca orchestration worker-start --environment local --task <task_id> \
 Orca に起こされたら、毎回まず `task-list --ready` を確かめる。依存が解けたタスクは自動では起動しないので、自分で起動する。
 
 1. **Developer の報告**: PR 番号、CI の結果、受け入れ条件ごとの状況を読む。
-   - CI はワーカー自身が待って直している (`templates/developer.md`)。3 回で直らなかったと報告されたら、`needs-human` を付けて人に伝える。
+   - CI はワーカー自身が待って直している (`templates/developer.md`)。3 回で直らなかったと報告されたら、`human:task` (直し方の判断が要るなら `human:decision`) を付けて人に伝える。
    - CI が通っていれば、マージは自動で行われる。Manager は何もしない。
 2. **追加のレビュー (任意)**: 課金・認証・RLS・マイグレーションの Issue は、CI のレビューに加えて Reviewer (`templates/reviewer.md`) を起動してもよい。実装と別のエージェント (例: `--agent codex`) にすると、見落としが減る。重大な指摘があれば、`send --to dispatch:<Developer の dispatch_id>` で修正を頼む。修正は 3 往復まで。
 3. **追加のテスト (任意)**: リスクの高い Issue は、マージ後に Tester (`templates/tester.md`) を起動し、独立の立場でテストを足させる。ブランチは `agent/<key>-test`。
@@ -93,7 +93,7 @@ Orca に起こされたら、毎回まず `task-list --ready` を確かめる。
 
 ### 6. すべての Issue が終わったとき
 
-1. 結果を人に報告する: 終わった Issue と PR、残った課題、`needs-human` の一覧、次の計画の案。
+1. 結果を人に報告する: 終わった Issue と PR、残った課題、`human:decision` と `human:task` の一覧、次の計画の案。
 2. `develop → main` のリリースは人が行う。Manager は PR の材料 (変更の一覧、確認してほしい点) を出すだけ。
 3. 報告を受け取ったワーカーは `worker-release` で片付ける。新しい worktree のワーカーは開いたまま残るため。worktree とブランチの削除は、人に確認してから。
 
@@ -109,7 +109,7 @@ Orca に起こされたら、毎回まず `task-list --ready` を確かめる。
 | `PR_NUMBER` | レビューの対象の PR 番号 |
 | `DESIGN_DOC` | 設計メモのパス (なければ「なし」) |
 | `ALLOWED_PATHS` | 触ってよいディレクトリ・ファイル |
-| `DB_NOTE` | ローカルの Supabase を使うか。`needs-db` なら、使うことと、Manager が 1 つずつ動かしていること |
+| `DB_NOTE` | ローカルの Supabase を使うか。`local-db` なら、使うことと、Manager が 1 つずつ動かしていること |
 | `CHECK_COMMANDS` | `AGENTS.md` の確認のコマンド |
 | `PROJECT` / `REQUIREMENTS` | Project 名 / 承認済みの要件 (設計担当用) |
 
@@ -120,7 +120,7 @@ Orca に起こされたら、毎回まず `task-list --ready` を確かめる。
 
 ## 失敗と復旧
 
-- 同じ原因の失敗は 3 回まで。超えたら止まり、`needs-human` を付けて報告する。
+- 同じ原因の失敗は 3 回まで。超えたら止まり、`human:task` か `human:decision` を付けて報告する。
 - ワーカーが `lost` / `unverifiable` のときは、先に `worker-show` で確かめる。生死が分からないまま、起動し直さない。
 - 自分のセッションが切れて戻ったとき:
   1. `run-list` で Run を探し、`run-use --run <run_id>` で結び直す。

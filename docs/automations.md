@@ -16,7 +16,7 @@ Orca の automation で動かす。コマンドは Orca 1.4.278 の `orca automa
 orca automations create --name "scout" \
   --trigger weekdays --time 09:00 --timezone Asia/Tokyo \
   --provider claude --workspace <worktree> \
-  --prompt "Scout として次を調べ、短く報告する。何も直さない。(1) Linear の In Progress / In Review のうち、3 日以上更新がない Issue。(2) agent/ ブランチの open な PR のうち、CI が失敗したまま 1 日以上たったもの (gh pr list --search 'head:agent/' --json number,title,statusCheckRollup,updatedAt)。(3) needs-human が付いて 3 日以上動いていない Issue。それぞれに、Issue/PR の番号と、次に誰が何をすべきかを書く。"
+  --prompt "Scout として次を調べ、短く報告する。何も直さない。(1) Linear の In Progress / In Review のうち、3 日以上更新がない Issue。(2) agent/ ブランチの open な PR のうち、CI が失敗したまま 1 日以上たったもの (gh pr list --search 'head:agent/' --json number,title,statusCheckRollup,updatedAt)。(3) human:decision か human:task が付いて 3 日以上動いていない Issue (判断待ちと作業待ちに分ける)。それぞれに、Issue/PR の番号と、次に誰が何をすべきかを書く。"
 ```
 
 CI の失敗をすぐ拾いたいときは、bot の `--on "github.ci_failed in=<owner/repo>"` を使う (bot を作った後)。
@@ -27,7 +27,7 @@ CI の失敗をすぐ拾いたいときは、bot の `--on "github.ci_failed in=
 orca automations create --name "reporter" \
   --trigger weekly --day 5 --time 17:00 --timezone Asia/Tokyo \
   --provider claude --workspace <worktree> \
-  --prompt "Reporter として、今週の進捗を報告する。(1) 今週 Done になった Linear の Issue と、マージされた PR。(2) 残っている Issue と、止まっている理由。(3) needs-human の一覧。(4) 来週の計画の案 (優先度順、5 件まで)。計画の案は案であり、Linear は変えない。"
+  --prompt "Reporter として、今週の進捗を報告する。(1) 今週 Done になった Linear の Issue と、マージされた PR。(2) 残っている Issue と、止まっている理由。(3) あなたが決めること (human:decision) と、あなたがやること (human:task) の一覧。(4) 来週の計画の案 (優先度順、5 件まで)。計画の案は案であり、Linear は変えない。"
 ```
 
 ## Manager を bot にするとき
