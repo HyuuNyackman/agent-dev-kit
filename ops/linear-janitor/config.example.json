@@ -1,0 +1,5 @@
+{
+  "teams": {
+    "ABC": { "noProjectDays": 7, "deleteCanceled": true, "keepProjects": [], "keepLabel": "keep" }
+  }
+}
