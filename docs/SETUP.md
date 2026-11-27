@@ -43,9 +43,10 @@ dependencies:
 
 1. Orca のスキル: `orca skills install --skill orca-cli --skill orchestration --skill orca-linear`
 2. リポジトリの base ref を `origin/develop` にする: `orca repo set-base-ref`
-3. ブランチ名の接頭辞を `agent` にする (Settings → Git)。うまくいかなくても、ワーカーが spec のブランチ名に切り替える。
-4. Linear をつなぐ: `orca linear connect`
-5. 定期実行 (Scout・Reporter) は `docs/automations.md`。
+3. ブランチ名の接頭辞 (Settings → Git) は `agent` に**しない**。人が Orca で作る worktree のブランチも `agent/` になり、push すると自動でマージされてしまう。ワーカーは spec のブランチ名に `git switch -c` で切り替える。
+4. setup のスクリプトを `pnpm install && apm install --frozen` にする (プロジェクトの設定)。
+5. Linear をつなぐ: `orca linear connect`
+6. 定期実行 (Scout・Reporter) は `docs/automations.md`。
 
 ## 7. 動作の確認
 
