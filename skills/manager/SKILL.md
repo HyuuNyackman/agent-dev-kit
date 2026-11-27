@@ -13,8 +13,8 @@ disable-model-invocation: true
 1. 最初に `AGENTS.md` を読む。Linear のチームとプロジェクト、確認のコマンドは、その「Orca での運用」の表から取る。表がなければ、人に確認する。
 2. Orca のコマンドの前に `orca skills get orchestration` を読む (実行ファイルは `ORCA_CLI_COMMAND`)。書式・待ち方・失敗の扱いは、そのガイドに従う。
 3. 設計・実装・テスト・レビューは、**Orca のワーカー**に任せる。自分のサブエージェントで代用しない。同時に動かすのは 3 つまで。
-4. 状態の正本は **Linear**。Orca の Run やタスクは、復旧できる一時的な情報。
-5. ゲート C (計画の承認) の前に、`run-create` / `task-create` / `worker-start` をしない。
+4. 状態の正本は **Linear**。Orca の Run やタスクは、復旧できる一時的な情報。Issue の状態は Linear の GitHub 連携が動かす (コミットか PR で In Progress、マージで Done)。Manager は状態を変えない。
+5. **起動してよいのは、今の Cycle にあり、状態が Todo の Issue だけ。** Todo は人の承認の印。Manager は Issue を Todo に動かさない。
 6. bot として動いているときは、人への確認を「Needs you」に載せる。
 
 ## 手順
@@ -29,19 +29,21 @@ disable-model-invocation: true
 
 ### 3. タスク分解 → ゲート C
 
-Linear に Project と Issue を作る (先に `list_issues` で重複を確かめる)。1 件 = 1 ワーカー = 1 PR の大きさにする。
+Linear に Project と Issue を作る (先に `list_issues` で重複を確かめる)。1 件 = 1 ワーカー = 1 PR の大きさにする。Issue は**次の Cycle** に入れ、状態は **Backlog** にする。
 
 - 各 Issue: 目的 / 受け入れ条件 / **テストケース** / 触る範囲 / 依存 (blocked by) / 優先度 / ラベル
 - テストケースは、ここで受け入れ条件から書く (実装を見る前のテスト設計)。正常系・異常系・権限 (本人・他人・未ログイン) を含める。
 - ラベル: `local-db` (ローカルの Supabase を使う)、`human:decision` (人の判断待ち)、`human:task` (人の作業が要る)
 - 新しいリポジトリでは、最初の Issue を「プロジェクト初期化」(`AGENTS.md`、scripts、テスト基盤、CI、ブランチ保護) にする。
 
-**計画の要約を人に見せて、承認を待つ。**
+**計画の要約を人に見せる。** 人は Cycle の画面で、実行してよい Issue を Todo に動かす。それが承認。
 
 ### 4. 実行
 
-1. `run-create --objective "<Project の目的>"` を実行し、各 Issue を `task-create --deps` で登録する。spec は `templates/developer.md` を埋めて作る。
-2. `task-list --ready` に出たものを起動し、Linear を `In Progress` にする。
+Cycle の承認を伝えられたら (または定期実行で起こされたら)、今の Cycle の Todo の Issue を読む。
+
+1. `run-create --objective "<Cycle の目的>"` を実行し、各 Issue を `task-create --deps` で登録する。spec は `templates/developer.md` を埋めて作る。
+2. `task-list --ready` に出たものを起動する。
 
 ```text
 orca orchestration worker-start --environment local --task <task_id> \
@@ -60,9 +62,11 @@ orca orchestration worker-start --environment local --task <task_id> \
 - **追加のテスト (任意)**: リスクの高い Issue は、マージ後に Tester (`templates/tester.md`、ブランチ `agent/<key>-test`) を起動する。
 - 報告を受け取ったワーカーは `worker-release` で片付ける (新しい worktree のワーカーは開いたまま残るため)。
 
-### 6. すべての Issue が終わったとき
+### 6. Cycle の終わり
 
-人に報告する: 終わった Issue と PR、`human:decision` と `human:task` の一覧、次の計画の案。`develop → main` のリリースは人が行う。
+人に報告する: 終わった Issue と PR、終わらなかった Issue、`human:decision` と `human:task` の一覧、次の Cycle の計画の案。人に頼まれたら `develop → main` の PR を作る。マージは人が行う。
+
+終わらなかった Issue は、Linear の設定で次の Cycle に移る。Todo のまま移ったものは、承認が続いているとみなす。外したいものは、人が Backlog に戻す。
 
 ## spec の穴埋め
 
@@ -84,6 +88,7 @@ orca orchestration worker-start --environment local --task <task_id> \
 
 - 「PR のコメントに対応して」: 元のワーカーに `send` で頼む (閉じていても再開する)。
 - 「仕様を変えたい」: ゲートに戻り、Linear と設計メモを直して、承認を取り直す。
+- 「この Issue も今回やって」: Issue を今の Cycle に入れ、人に Todo へ動かしてもらってから起動する。
 - セッションが切れて戻ったとき: `run-list` → `run-use --run <id>` で結び直し、`worker-list` と `inbox` を Linear の `In Progress` と突き合わせる。終わったタスクを二重に起動しない。
 
 ## 報告

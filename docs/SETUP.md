@@ -15,7 +15,7 @@ dependencies:
 ```
 
 `.claude/skills/` は `apm install` で戻すものなので、`.gitignore` に入れる。
-**Orca のワーカーの worktree でも `apm install` が要る。** Orca のリポジトリ設定の setup に `apm install` を入れる (未検証。§7)。
+**Orca のワーカーの worktree でも `apm install` が要る。** §7 の setup のスクリプトで入れる。
 
 ## 2. AGENTS.md と PR テンプレート
 
@@ -39,21 +39,27 @@ dependencies:
 - `main`: 上に加えて、管理者にも必須チェックを強制する。`develop → main` の PR は人がマージする。
 - `agent/*`・`feature/*` は保護しない。
 
-## 6. Orca の設定
+## 6. Linear の設定
+
+- チームの Cycle を有効にする (1〜2 週間)。終わらなかった Issue を次の Cycle に移す設定にする。
+- Workflow の GitHub の自動化: コミットか PR で In Progress、マージで Done。ブランチ名かコミットに Issue のキー (`xcl-12` など) があれば動く。
+- ラベルを作る: `human:decision`、`human:task`、`local-db`。
+
+## 7. Orca の設定
 
 1. Orca のスキル: `orca skills install --skill orca-cli --skill orchestration --skill orca-linear`
 2. リポジトリの base ref を `origin/develop` にする: `orca repo set-base-ref`
 3. ブランチ名の接頭辞 (Settings → Git) は `agent` に**しない**。人が Orca で作る worktree のブランチも `agent/` になり、push すると自動でマージされてしまう。ワーカーは spec のブランチ名に `git switch -c` で切り替える。
 4. setup のスクリプトを `pnpm install && apm install --frozen` にする (プロジェクトの設定)。
-5. Linear をつなぐ: `orca linear connect`
+5. Linear をつなぐ: Orca の Settings › Integrations に Linear の API キーを入れる (または `orca linear connect`)。定期実行の precheck が `orca linear` を使う。
 6. 定期実行 (Scout・Reporter) は `docs/automations.md`。
 
-## 7. 動作の確認
+## 8. 動作の確認
 
 小さな Issue 1 件で、次を確かめる。
 
-- [ ] ゲート A〜C で、Manager が止まって返事を待つ
-- [ ] ゲート C の前に、ワーカーが起動しない
+- [ ] ゲート A・B で Manager が止まって返事を待ち、ゲート C では Todo の Issue だけを起動する
+- [ ] Backlog の Issue では、ワーカーが起動しない
 - [ ] ワーカーの worktree に `AGENTS.md` と `.claude/skills/manager` がある (setup の `apm install`)
 - [ ] ワーカーのブランチが `agent/<key>-<slug>` になり、コミットが commit-rules に従う
 - [ ] ワーカーが CI を待ち、失敗を直す
