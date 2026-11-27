@@ -62,6 +62,11 @@ export function pickTargetState(states, name) {
   throw new Error(`状態「${name}」が見つかりません`);
 }
 
+// Linear の日時 (UTC) を、この PC のタイムゾーンの日付 (YYYY-MM-DD) にする。
+export function localDate(iso, timeZone) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+}
+
 async function gql(apiKey, query, variables) {
   const res = await fetch(ENDPOINT, {
     method: 'POST',
@@ -127,7 +132,7 @@ export async function main(argv = process.argv.slice(2), env = process.env, log 
   const target = pickTargetState(states, args.state);
   const { approve, skipped } = partitionIssues(issues);
 
-  log(`Cycle ${cycle.number}${cycle.name ? ` (${cycle.name})` : ''}: ${cycle.startsAt.slice(0, 10)} 〜 ${cycle.endsAt.slice(0, 10)}`);
+  log(`Cycle ${cycle.number}${cycle.name ? ` (${cycle.name})` : ''}: ${localDate(cycle.startsAt)} 〜 ${localDate(cycle.endsAt)}`);
   log(`\n${target.name} に動かす (${approve.length} 件):`);
   for (const i of approve) log(`  ${i.identifier}  ${i.title}`);
   if (skipped.length > 0) {

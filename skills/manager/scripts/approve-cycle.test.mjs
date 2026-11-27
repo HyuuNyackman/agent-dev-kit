@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cycleFilter, main, parseArgs, partitionIssues, pickTargetState } from './approve-cycle.mjs';
+import { cycleFilter, localDate, main, parseArgs, partitionIssues, pickTargetState } from './approve-cycle.mjs';
+
+test('localDate: UTC の日時を、指定のタイムゾーンの日付にする', () => {
+  assert.equal(localDate('2026-11-27T15:00:00.000Z', 'Asia/Tokyo'), '2026-11-28');
+  assert.equal(localDate('2026-11-27T15:00:00.000Z', 'UTC'), '2026-11-27');
+});
 
 test('parseArgs: 既定は次の Cycle・Todo・確認だけ', () => {
   assert.deepEqual(parseArgs(['--team', 'XCL']), { team: 'XCL', cycle: 'next', state: 'Todo', yes: false });
