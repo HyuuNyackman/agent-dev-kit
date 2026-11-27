@@ -33,6 +33,8 @@ chmod 600 ~/.config/agent-dev-kit/linear-api-key
 
 終わった作業を片付け、Linear に今の作業だけが見える状態を保つため、閉じた Issue を消す。GitHub の Issue は残る。消した Issue は、Linear の「最近削除した項目」に 30 日残る。
 
+消す前に、消す Issue を bot のフォルダの `exports/linear-deleted-<日時>.csv` に書き出す (ID、タイトル、状態、Project、ラベル、担当者、作成日、閉じた日、URL、理由、説明。Excel で開ける UTF-8)。書き出せなければ消さない。書き出し先は設定の `exportDir` で変えられる。
+
 決まりは [`linear-janitor/janitor.mjs`](linear-janitor/janitor.mjs) の先頭、値は bot のフォルダの `linear-janitor.json` (ひな形は [`config.example.json`](linear-janitor/config.example.json))。チームを足すときは、その設定に 1 行足す。手で残したい Issue には `keep` のラベルを付ける。
 
 手元で確かめる:

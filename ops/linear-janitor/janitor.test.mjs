@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { candidateReason, DEFAULTS, EXIT_NONE, loadApiKey, loadConfig, main, parseArgs, selectCandidates } from './janitor.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { candidateReason, DEFAULTS, EXIT_NONE, loadApiKey, loadConfig, loadSettings, main, parseArgs, selectCandidates, toCsv } from './janitor.mjs';
 
 test('loadConfig: 既定の値を足す。場所がない・チームがない・読めないときはエラー', () => {
   const dir = mkdtempSync(join(tmpdir(), 'janitor-'));
@@ -124,7 +125,8 @@ test('main delete: --yes がなければ消さない。候補でない ID は消
 
   calls = mockFetch(handler);
   const out = [];
-  await main(['delete', '--ids', 'XCL-1,XCL-9', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: (l) => out.push(l), teams });
+  const exportDir = mkdtempSync(join(tmpdir(), 'janitor-export-'));
+  await main(['delete', '--ids', 'XCL-1,XCL-9', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: (l) => out.push(l), teams, exportDir });
   const deletes = calls.filter((c) => c.query.includes('issueDelete'));
   assert.deepEqual(deletes.map((c) => c.variables.id), ['u1']);
   assert.ok(out.join('\n').includes('XCL-9'));
@@ -150,4 +152,48 @@ test('シンボリックリンク経由で実行しても動く', async () => {
   // 中身が動けば、設定の場所がないエラーで 2 になる (何もせずに 0 で終わらない)
   assert.equal(r.status, 2);
   assert.match(r.stderr, /設定ファイルの場所がありません/);
+});
+
+test('toCsv: BOM・見出し・カンマや改行や引用符を含む値を正しく書く', () => {
+  const csv = toCsv([
+    { reason: 'r', issue: issue({ identifier: 'XCL-1', title: 'a, "b"', description: '1行目\n2行目', url: 'https://x', createdAt: '2026-11-01T00:00:00Z' }) },
+  ]);
+  assert.ok(csv.startsWith('\uFEFF'));
+  const [head, row] = csv.slice(1).split('\r\n');
+  assert.equal(head, 'identifier,title,state,project,labels,assignee,createdAt,closedAt,url,reason,description');
+  assert.ok(row.startsWith('XCL-1,"a, ""b""",'));
+  assert.ok(csv.includes('"1行目\n2行目"'));
+});
+
+test('loadSettings: 書き出し先の既定は、設定ファイルと同じフォルダの exports/', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'janitor-settings-'));
+  const f = join(dir, 'c.json');
+  writeFileSync(f, JSON.stringify({ teams: { XCL: {} } }));
+  assert.equal(loadSettings(f).exportDir, join(dir, 'exports'));
+  writeFileSync(f, JSON.stringify({ teams: { XCL: {} }, exportDir: 'out' }));
+  assert.equal(loadSettings(f).exportDir, join(dir, 'out'));
+});
+
+test('main delete --yes: 消す前に CSV を書き、その中に消す Issue がある', async () => {
+  const order = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.query.includes('issueDelete')) order.push(`delete:${readdirSync(exportDir).length}`);
+    const data = body.query.includes('issueDelete') ? { data: { issueDelete: { success: true } } } : page([issue({ id: 'u1', identifier: 'XCL-1' })]);
+    return { ok: true, status: 200, json: async () => data };
+  };
+  const exportDir = mkdtempSync(join(tmpdir(), 'janitor-export-'));
+  await main(['delete', '--ids', 'XCL-1', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, teams, exportDir });
+  const files = readdirSync(exportDir);
+  assert.equal(files.length, 1);
+  assert.match(readFileSync(join(exportDir, files[0]), 'utf8'), /XCL-1/);
+  assert.deepEqual(order, ['delete:1']); // 消すときには、もう書き出してある
+});
+
+test('main delete --yes: 書き出せなければ、何も消さない', async () => {
+  const calls = mockFetch((b) => (b.query.includes('issueDelete') ? { data: { issueDelete: { success: true } } } : page([issue({ id: 'u1', identifier: 'XCL-1' })])));
+  const blocker = join(mkdtempSync(join(tmpdir(), 'janitor-block-')), 'file');
+  writeFileSync(blocker, 'x'); // ファイルの下にはフォルダを作れない
+  await assert.rejects(() => main(['delete', '--ids', 'XCL-1', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, teams, exportDir: join(blocker, 'exports') }));
+  assert.ok(!calls.some((c) => c.query.includes('issueDelete')));
 });

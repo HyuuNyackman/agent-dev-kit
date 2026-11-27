@@ -4,7 +4,9 @@
 //
 //   node janitor.mjs check --config <path> [--json]          消す候補を出す。候補があれば 0、なければ 3 で終わる (Orca の precheck 用)
 //   node janitor.mjs delete --config <path> --ids A-1,A-2    候補のうち、指定した Issue だけを消す一覧を出す (確認だけ)
-//   node janitor.mjs delete --config <path> --ids ... --yes  消す (Linear の「最近削除した項目」に 30 日残る)
+//   node janitor.mjs delete --config <path> --ids ... --yes  消す前に CSV に書き出し、消す (Linear の「最近削除した項目」に 30 日残る)
+//
+// 書き出し先は、設定ファイルと同じフォルダの exports/ (設定の exportDir で変えられる)。書き出せなければ消さない。
 //
 // 設定はワークスペースごとの値 (チームのキー、Project の名前) を含むので、git に入れない。
 // ひな形は config.example.json。--config か環境変数 LINEAR_JANITOR_CONFIG で場所を渡す。
@@ -17,9 +19,9 @@
 //   - deleteCanceled が false なら、Canceled の Issue は消さない
 // API キー: 環境変数 LINEAR_API_KEY、なければ ~/.config/agent-dev-kit/linear-api-key
 
-import { readFileSync, realpathSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ENDPOINT = 'https://api.linear.app/graphql';
@@ -27,6 +29,14 @@ const DAY = 24 * 60 * 60 * 1000;
 export const EXIT_NONE = 3;
 
 export const DEFAULTS = { noProjectDays: 7, deleteCanceled: true, keepProjects: [], keepLabel: 'keep' };
+
+// 設定を読む。teams と、書き出し先 exportDir (既定は設定ファイルと同じフォルダの exports/) を返す。
+export function loadSettings(path) {
+  const teams = loadConfig(path);
+  const raw = JSON.parse(readFileSync(path, 'utf8'));
+  const exportDir = raw.exportDir ? resolve(dirname(path), raw.exportDir) : join(dirname(path), 'exports');
+  return { teams, exportDir };
+}
 
 export function loadConfig(path) {
   if (!path) throw new Error('設定ファイルの場所がありません (--config か LINEAR_JANITOR_CONFIG)');
@@ -78,7 +88,7 @@ export function selectCandidates(issues, cfg, now = Date.now()) {
   const out = [];
   for (const issue of issues) {
     const reason = candidateReason(issue, cfg, now);
-    if (reason) out.push({ id: issue.id, identifier: issue.identifier, title: issue.title, reason });
+    if (reason) out.push({ id: issue.id, identifier: issue.identifier, title: issue.title, reason, issue });
   }
   return out;
 }
@@ -119,14 +129,49 @@ const CLOSED_ISSUES = `query($team: String!, $after: String) {
     filter: { team: { key: { eq: $team } }, state: { type: { in: ["completed", "canceled"] } } }
   ) {
     nodes {
-      id identifier title completedAt canceledAt
-      state { type }
+      id identifier title url description createdAt completedAt canceledAt
+      state { type name }
+      assignee { name }
       labels { nodes { name } }
       project { name status { type } }
     }
     pageInfo { hasNextPage endCursor }
   }
 }`;
+
+export const CSV_COLUMNS = ['identifier', 'title', 'state', 'project', 'labels', 'assignee', 'createdAt', 'closedAt', 'url', 'reason', 'description'];
+
+function csvCell(value) {
+  const s = value == null ? '' : String(value);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+// 消す Issue を CSV にする。Excel で文字化けしないよう、先頭に BOM を付ける。
+export function toCsv(candidates) {
+  const rows = candidates.map(({ issue, reason }) => ({
+    identifier: issue.identifier,
+    title: issue.title,
+    state: issue.state?.name ?? issue.state?.type,
+    project: issue.project?.name ?? '',
+    labels: (issue.labels?.nodes ?? []).map((l) => l.name).join(' '),
+    assignee: issue.assignee?.name ?? '',
+    createdAt: issue.createdAt,
+    closedAt: issue.completedAt ?? issue.canceledAt,
+    url: issue.url,
+    reason,
+    description: issue.description ?? '',
+  }));
+  const lines = [CSV_COLUMNS.join(','), ...rows.map((r) => CSV_COLUMNS.map((c) => csvCell(r[c])).join(','))];
+  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}
+
+export function exportCsv(candidates, dir, now = new Date()) {
+  mkdirSync(dir, { recursive: true });
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-');
+  const file = join(dir, `linear-deleted-${stamp}.csv`);
+  writeFileSync(file, toCsv(candidates), { flag: 'wx' });
+  return file;
+}
 
 const DELETE_ISSUE = `mutation($id: String!) { issueDelete(id: $id) { success } }`;
 
@@ -145,14 +190,21 @@ export async function findCandidates(apiKey, teams, now = Date.now()) {
   return all;
 }
 
-export async function main(argv = process.argv.slice(2), { env = process.env, log = console.log, teams } = {}) {
+export async function main(argv = process.argv.slice(2), { env = process.env, log = console.log, teams, exportDir } = {}) {
   const args = parseArgs(argv);
-  const config = teams ?? loadConfig(args.config ?? env.LINEAR_JANITOR_CONFIG);
+  let config = teams;
+  let outDir = exportDir;
+  if (!config) {
+    const settings = loadSettings(args.config ?? env.LINEAR_JANITOR_CONFIG);
+    config = settings.teams;
+    outDir = settings.exportDir;
+  }
   const apiKey = loadApiKey(env);
   const candidates = await findCandidates(apiKey, config);
 
   if (args.command === 'check') {
-    if (args.json) log(JSON.stringify({ count: candidates.length, candidates }, null, 2));
+    const brief = candidates.map(({ issue, ...rest }) => rest);
+    if (args.json) log(JSON.stringify({ count: candidates.length, candidates: brief }, null, 2));
     else {
       log(`消す候補: ${candidates.length} 件`);
       for (const c of candidates) log(`  ${c.identifier}  ${c.title}  (${c.reason})`);
@@ -171,6 +223,10 @@ export async function main(argv = process.argv.slice(2), { env = process.env, lo
     log('確認だけしました。消すには --yes を付けて実行してください。');
     return 0;
   }
+  if (targets.length === 0) return 0;
+  // 消す前に書き出す。書き出せなければ、ここで例外になり、何も消さない。
+  const file = exportCsv(targets, outDir);
+  log(`書き出した: ${file}`);
   let failed = 0;
   for (const t of targets) {
     try {
