@@ -11,7 +11,7 @@
 | 確認のコマンド | `<pnpm lint>`、`<pnpm typecheck>`、`<pnpm test>`。DB を変えたら `<supabase test db>` |
 | マージ | `develop` へは、必須チェックが通ると自動。`develop → main` は人が見る |
 
-- エージェントは PR をマージしない。`main` と `develop` に直接 push しない。
+- エージェントは PR をマージしない。
 - ワーカーは `AGENTS.md`、`CLAUDE.md`、`.claude/`、`.apm/`、`.github/workflows/` を変えない。変更が要るときは、Manager に `ask` で伝える。
 - ローカルの Supabase は同時に1つしか動かせない。DB を使うタスク (Linear ラベル `local-db`) は、Manager が1つずつ動かす。ワーカーは自分で `supabase start` / `stop` しない。
 - 本番には触らない。デプロイ・本番 DB への反映・ストアへの提出は、人だけが行う。

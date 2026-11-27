@@ -17,9 +17,10 @@ dependencies:
 `.claude/skills/` は `apm install` で戻すものなので、`.gitignore` に入れる。
 **Orca のワーカーの worktree でも `apm install` が要る。** Orca のリポジトリ設定の setup に `apm install` を入れる (未検証。§7)。
 
-## 2. AGENTS.md に運用の節を足す
+## 2. AGENTS.md と PR テンプレート
 
-`templates/AGENTS.section.md` を `AGENTS.md` に貼り、`<...>` を埋める。manager スキルは、この表から値を読む。
+- `templates/AGENTS.section.md` を `AGENTS.md` に貼り、`<...>` を埋める。manager スキルは、この表から値を読む。
+- `templates/.github/pull_request_template.md` を `.github/` に置く (pr-rules の本文と同じ形)。
 
 ## 3. 権限の設定
 
@@ -28,7 +29,7 @@ dependencies:
 
 ## 4. CI と自動マージ
 
-- `.github/workflows/auto-merge.yml` から、再利用ワークフローを呼ぶ (書き方は `agent-auto-merge.yml` の先頭のコメント)。
+- `.github/workflows/auto-merge.yml` から、再利用ワークフローを呼ぶ (書き方は `agent-auto-merge.yml` の先頭のコメント)。agent-dev-kit は private なので、呼べるのは private のリポジトリだけ。agent-dev-kit の Settings → Actions → General → Access で、持ち主のリポジトリからのアクセスを許す。
 - 必須チェックにするもの: lint・typecheck・test、DB のテスト、Claude のレビュー (claude-code-action)。
 - リポジトリの設定で「Allow auto-merge」を有効にする。
 
