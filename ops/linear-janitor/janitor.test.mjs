@@ -201,7 +201,12 @@ const detail = {
   relations: { nodes: [{ type: 'related', relatedIssue: { identifier: 'XCL-48' } }, { type: 'blocks', relatedIssue: { identifier: 'XCL-5' } }] },
   inverseRelations: { nodes: [{ type: 'blocks', issue: { identifier: 'XCL-4' } }] },
   attachments: { nodes: [{ title: 'PR', url: 'https://github.com/o/r/pull/9' }] },
-  comments: { nodes: [{ body: '後', createdAt: '2026-11-03T00:00:00Z', user: { name: 'B' } }, { body: '先', createdAt: '2026-11-02T00:00:00Z', user: null }] },
+  comments: { nodes: [
+    { body: '後', createdAt: '2026-11-03T00:00:00Z', user: { name: 'B' } },
+    { body: '先', createdAt: '2026-11-02T00:00:00Z', user: null },
+    { body: 'GitHub から', createdAt: '2026-11-04T00:00:00Z', user: null, externalUser: { name: 'gh-user' } },
+    { body: 'This comment thread is synced to a corresponding [GitHub issue](https://x). All replies…', createdAt: '2026-11-01T00:00:00Z', user: null, botActor: { name: 'GitHub' } },
+  ] },
 };
 
 test('issueNote: frontmatter に Project・親子・関連をリンクで書き、コメントを古い順に並べる', () => {
@@ -219,10 +224,12 @@ test('issueNote: frontmatter に Project・親子・関連をリンクで書き�
   assert.match(md, /# XCL-2 API "v2"\n\n本文/);
   assert.ok(md.indexOf('先') < md.indexOf('後'));
   assert.match(md, /### 不明 · 2026-11-02/);
+  assert.match(md, /### gh-user · 2026-11-04/); // GitHub からの返信は残す
+  assert.ok(!md.includes('This comment thread is synced')); // 同期の知らせは残さない
 });
 
 const projectData = {
-  name: 'プロフィール', description: '## 目的\n作る', url: 'https://linear.app/p', startedAt: '2026-11-01T00:00:00Z', completedAt: '2026-11-27T00:00:00Z',
+  name: 'プロフィール', description: '', content: '## 目的\n作る', url: 'https://linear.app/p', startedAt: '2026-11-01T00:00:00Z', completedAt: '2026-11-27T00:00:00Z',
   canceledAt: null, status: { name: 'Completed' },
   projectMilestones: { nodes: [{ name: '画面', sortOrder: 2 }, { name: 'API', sortOrder: 1 }] },
   issues: { nodes: [

@@ -156,13 +156,13 @@ const ISSUE_DETAIL = `query IssueDetail($id: String!) {
     relations(first: 50) { nodes { type relatedIssue { identifier } } }
     inverseRelations(first: 50) { nodes { type issue { identifier } } }
     attachments(first: 50) { nodes { title url } }
-    comments(first: 100) { nodes { body createdAt user { name } } }
+    comments(first: 100) { nodes { body createdAt user { name } externalUser { name } botActor { name } } }
   }
 }`;
 
 const PROJECT_DETAIL = `query ProjectDetail($id: String!) {
   project(id: $id) {
-    name description url startedAt completedAt canceledAt
+    name description content url startedAt completedAt canceledAt
     status { name }
     projectMilestones(first: 50) { nodes { name sortOrder } }
     issues(first: 250) { nodes { identifier title state { name } parent { identifier } projectMilestone { name } } }
@@ -255,13 +255,21 @@ export function issueNote(issue, { team, cfg, reason, archivedAt }) {
   fm.push(`linear: ${y(issue.url)}`, `archived: ${day(archivedAt)}`, `archive_reason: ${y(reason)}`, 'tags: [linear]', '---');
 
   const body = ['', `# ${issue.identifier} ${issue.title}`, '', issue.description?.trim() || '(説明なし)', ''];
-  const comments = [...(issue.comments?.nodes ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const comments = [...(issue.comments?.nodes ?? [])]
+    .filter((c) => !isSyncNotice(c))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (comments.length) {
     body.push('## コメント', '');
-    for (const c of comments) body.push(`### ${c.user?.name ?? '不明'} · ${day(c.createdAt)}`, '', c.body.trim(), '');
+    for (const c of comments) {
+      const who = c.user?.name ?? c.externalUser?.name ?? c.botActor?.name ?? '不明';
+      body.push(`### ${who} · ${day(c.createdAt)}`, '', c.body.trim(), '');
+    }
   }
   return fm.join('\n') + '\n' + body.join('\n');
 }
+
+// GitHub 連携が Issue ごとに付ける「このスレッドは GitHub と同期しています」の知らせ。中身がないので残さない。
+const isSyncNotice = (c) => !c.user && /^This comment thread is synced to a corresponding/.test(c.body ?? '');
 
 // Project のノート。Issue をマイルストーンごとに並べ、サブ Issue は字下げする。
 export function projectNote(project, { team, archivedAt }) {
@@ -305,7 +313,7 @@ export function projectNote(project, { team, archivedAt }) {
     '',
     '## 説明',
     '',
-    project.description?.trim() || '(説明なし)',
+    (project.content || project.description)?.trim() || '(説明なし)',
     '',
     '## Issue',
     '',
