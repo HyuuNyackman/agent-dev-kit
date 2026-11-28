@@ -18,8 +18,11 @@ Linear の Project の説明のテンプレート。Manager が Project を作�
 
 ## Issue (依存の順)
 
+<!-- 作った Issue は ID とタイトル。まだ作っていないものは「未作成:」で始め、承認できるだけの中身を書く。作ったら ID に置き換える -->
+
 - <KEY-1> <タイトル>
 - <KEY-2> <タイトル> (<KEY-1> の後)
+- 未作成: <タイトル> — 目的: <1 文>。受け入れ条件: <要点>。依存: <KEY-2>。ラベル: <local-db など、なければ「なし」>
 
 ## 完了の条件
 
@@ -27,7 +30,7 @@ Linear の Project の説明のテンプレート。Manager が Project を作�
 
 ## 人が見ること
 
-- 承認: この Project を In Progress にする (外したい Issue には `human:*` を付ける)
+- 承認: この Project を In Progress にする (`未作成:` の項目も含む。外したい Issue には `human:*` を付けるか、一覧から消す)
 - 判断待ち: <`human:decision` の Issue。なければ「なし」>
 - リリース: Issue がすべて Done になったら、`develop → main` を確認する
 

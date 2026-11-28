@@ -32,7 +32,7 @@ orca automations create --name "manager" \
 orca automations create --name "scout" \
   --trigger weekdays --time 09:00 --timezone Asia/Tokyo \
   --provider claude --workspace <worktree> \
-  --prompt "Scout として次を調べ、短く報告する。何も直さない。(1) Linear の In Progress のうち、3 日以上更新がない Issue。(2) agent/ ブランチの open な PR のうち、CI が失敗したまま 1 日以上たったもの (gh pr list --search 'head:agent/' --json number,title,statusCheckRollup,updatedAt)。(3) human:decision か human:task が付いて 3 日以上動いていない Issue (判断待ちと作業待ちに分ける)。(4) In Progress の Project で、Project が In Progress になった後に作られ、human:* が付いていない Issue (承認の後に足され、ラベルを付け忘れたもの)。それぞれに、Issue/PR の番号と、次に誰が何をすべきかを書く。"
+  --prompt "Scout として次を調べ、短く報告する。何も直さない。(1) Linear の In Progress のうち、3 日以上更新がない Issue。(2) agent/ ブランチの open な PR のうち、CI が失敗したまま 1 日以上たったもの (gh pr list --search 'head:agent/' --json number,title,statusCheckRollup,updatedAt)。(3) human:decision か human:task が付いて 3 日以上動いていない Issue (判断待ちと作業待ちに分ける)。(4) In Progress の Project で、Project が In Progress になった後に作られ、human:* が付いておらず、Project の説明の Issue の一覧にもない Issue (承認の後に足され、ラベルを付け忘れたもの)。それぞれに、Issue/PR の番号と、次に誰が何をすべきかを書く。"
 ```
 
 ## Reporter (週次)

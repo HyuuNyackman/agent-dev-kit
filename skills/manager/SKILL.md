@@ -32,18 +32,31 @@ disable-model-invocation: true
 
 1 つの機能・目的ごとに Linear の Project を作る。状態は **Planned**、説明は `templates/project.md` で書く (先に、同じ目的の Project と Issue がないかを確かめる)。大きな Project は、マイルストーン (段階) に分けてよい。
 
-Project に Issue を作る。1 件 = 1 ワーカー = 1 PR の大きさにし、状態は Backlog にする。
+**計画は Project の説明の「Issue」の一覧に書く。** 1 件 = 1 ワーカー = 1 PR の大きさにする。まだ Issue にしていない項目は `未作成:` で始め、人が承認できるだけの中身 (目的・受け入れ条件の要点・依存・ラベル) を書く (`templates/project.md`)。
+
+Linear に置く Issue の数には上限があり、ops の bot の設定 (`maxIssues`) で決まっている。**Issue を作る前に、空きを数える。**
+
+```bash
+B=$(dirname "$(grep -l '"name": "ops"' ~/.orca/bots/*/bot.json)")
+node "$B/kit/ops/linear-janitor/janitor.mjs" count --config "$B/linear-janitor.json" --json   # room が空き
+```
+
+- 空きの分だけ、一覧の上 (依存の順) から Issue を作る。状態は Backlog。作った項目は、一覧の `未作成:` を Issue の ID に置き換える。
+- 空きが足りない分は `未作成:` のまま残し、計画の要約で人に伝える。数えられないとき (ops の bot がない、エラー) は、作る前に人に聞く。
+- 空きは、Project を閉じて janitor が Issue を消すと増える。In Progress の Project の Done の Issue は、Project を閉じるまで数に入るので、大きな計画は Project を分ける。
+
+作る Issue の中身:
 
 - 各 Issue: 目的 / 受け入れ条件 / **テストケース** / 触る範囲 / 依存 (blocked by) / 優先度 / ラベル
 - テストケースは、ここで受け入れ条件から書く (実装を見る前のテスト設計)。正常系・異常系・権限 (本人・他人・未ログイン) を含める。
 - ラベル: `local-db` (ローカルの Supabase を使う)、`human:decision` (人の判断待ち)、`human:task` (人の作業が要る)
 - 新しいリポジトリでは、最初の Issue を「プロジェクト初期化」(`AGENTS.md`、scripts、テスト基盤、CI、ブランチ保護) にする。
 
-**計画の要約を人に見せる。** 人が Project を In Progress にしたら、承認。外したい Issue には、人が `human:*` を付けるか、別の Project に移す。
+**計画の要約を人に見せる** (作った Issue と `未作成:` の数、空き)。人が Project を In Progress にしたら、`未作成:` の項目も含めて、一覧の全体の承認。外したい Issue には、人が `human:*` を付けるか、別の Project に移す。
 
 ### 4. 実行
 
-承認を伝えられたら (または定期実行で起こされたら)、In Progress の Project の、起動してよい Issue を読む。
+承認を伝えられたら (または定期実行で起こされたら)、In Progress の Project の、起動してよい Issue を読む。説明に `未作成:` が残っていれば、手順 3 と同じく空きを数えて、空きの分だけ Issue を作る (承認済みの一覧からなので、`human:decision` は付けない)。
 
 1. `run-create --objective "<Project の目的>"` を実行し、各 Issue を `task-create --deps` で登録する。spec は `templates/developer.md` を埋めて作る。
 2. `task-list --ready` に出たものを起動する。
@@ -68,11 +81,11 @@ orca orchestration worker-start --environment local --task <task_id> \
 
 ### 6. Project の Issue がすべて終わったとき
 
-人に報告する: 終わった Issue と PR、`human:decision` と `human:task` の一覧、Project の「完了の条件」を満たしたか。報告は Project update にも残す。人に頼まれたら `develop → main` の PR を作る。マージと、Project を Completed にするのは人が行う。
+`未作成:` が残っていないことを確かめてから、人に報告する: 終わった Issue と PR、`human:decision` と `human:task` の一覧、Project の「完了の条件」を満たしたか。報告は Project update にも残す。人に頼まれたら `develop → main` の PR を作る。マージと、Project を Completed にするのは人が行う。
 
 ## 承認の後に Issue を足すとき
 
-In Progress の Project に Issue を足すと、承認なしで起動の対象になる。人の指示 (「この Issue も足して進めて」など) がなければ、足した Issue に **`human:decision` を付ける**。人がラベルを外すと、その Issue の承認になる。
+In Progress の Project に、**承認された一覧にない** Issue を足すと、承認なしで起動の対象になる。人の指示 (「この Issue も足して進めて」など) がなければ、足した Issue に **`human:decision` を付ける**。人がラベルを外すと、その Issue の承認になる。一覧の `未作成:` から作った Issue は、承認済みなので付けない。空きがなければ、Issue にせず一覧に `未作成:` で足し、人に伝える。
 
 ## spec の穴埋め
 
