@@ -1,5 +1,7 @@
 {
+  "vault": "/mnt/c/Users/you/Obsidian/Main",
+  "maxIssues": 200,
   "teams": {
-    "ABC": { "noProjectDays": 7, "deleteCanceled": true, "keepProjects": [], "keepLabel": "keep" }
+    "ABC": { "archiveDir": "Dev/abc", "noProjectDays": 7, "deleteCanceled": true, "keepProjects": [], "keepLabel": "keep" }
   }
 }

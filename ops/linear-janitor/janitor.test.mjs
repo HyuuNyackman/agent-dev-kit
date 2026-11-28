@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readFileSync, readdirSync } from 'node:fs';
-import { candidateReason, DEFAULTS, EXIT_NONE, loadApiKey, loadConfig, loadSettings, main, parseArgs, selectCandidates, toCsv } from './janitor.mjs';
+import {
+  candidateReason, DEFAULTS, EXIT_NONE, issueNote, issueNotePath, loadApiKey, loadConfig, loadSettings, main, parseArgs,
+  projectNote, safeName, selectCandidates,
+} from './janitor.mjs';
 
 test('loadConfig: 既定の値を足す。場所がない・チームがない・読めないときはエラー', () => {
   const dir = mkdtempSync(join(tmpdir(), 'janitor-'));
@@ -85,6 +87,7 @@ test('selectCandidates: 候補だけを理由つきで返す', () => {
 
 test('parseArgs', () => {
   assert.equal(parseArgs(['check']).command, 'check');
+  assert.equal(parseArgs(['count', '--json']).command, 'count');
   assert.equal(parseArgs(['check', '--config', '/a.json']).config, '/a.json');
   assert.deepEqual(parseArgs(['delete', '--ids', 'XCL-1, XCL-2']).ids, ['XCL-1', 'XCL-2']);
   assert.throws(() => parseArgs(['delete']), /--ids/);
@@ -107,26 +110,38 @@ function mockFetch(handler) {
   return calls;
 }
 
+// Linear の API のまね。一覧・Issue の詳細・Project の詳細・削除・数えるに答える。
+function linearMock({ list = [issue({ id: 'u1', identifier: 'XCL-1' })], detail = {}, project = null, countNodes = [] } = {}) {
+  return (b) => {
+    if (b.query.includes('issueDelete')) return { data: { issueDelete: { success: true } } };
+    if (b.query.includes('IssueDetail')) return { data: { issue: { ...list.find((i) => i.id === b.variables.id), ...detail } } };
+    if (b.query.includes('ProjectDetail')) return { data: { project } };
+    if (b.query.includes('CountIssues')) return { data: { issues: { nodes: countNodes, pageInfo: { hasNextPage: false, endCursor: null } } } };
+    return page(list);
+  };
+}
+
 const page = (nodes) => ({ data: { issues: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } });
-const teams = { XCL: { ...DEFAULTS, noProjectDays: 0 } };
+const teams = { XCL: { ...DEFAULTS, noProjectDays: 0, archiveDir: 'Dev/x' } };
+const settings = (vault = null, maxIssues = null) => ({ teams, vault, maxIssues });
 
 test('main check: 候補がなければ EXIT_NONE、あれば 0', async () => {
   mockFetch(() => page([]));
-  assert.equal(await main(['check'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, teams }), EXIT_NONE);
+  assert.equal(await main(['check'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, settings: settings() }), EXIT_NONE);
   mockFetch(() => page([issue({})]));
-  assert.equal(await main(['check'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, teams }), 0);
+  assert.equal(await main(['check'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, settings: settings() }), 0);
 });
 
 test('main delete: --yes がなければ消さない。候補でない ID は消さない', async () => {
-  const handler = (b) => (b.query.includes('issueDelete') ? { data: { issueDelete: { success: true } } } : page([issue({ id: 'u1', identifier: 'XCL-1' })]));
+  const handler = linearMock();
   let calls = mockFetch(handler);
-  await main(['delete', '--ids', 'XCL-1,XCL-9'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, teams });
+  await main(['delete', '--ids', 'XCL-1,XCL-9'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, settings: settings() });
   assert.ok(!calls.some((c) => c.query.includes('issueDelete')));
 
   calls = mockFetch(handler);
   const out = [];
-  const exportDir = mkdtempSync(join(tmpdir(), 'janitor-export-'));
-  await main(['delete', '--ids', 'XCL-1,XCL-9', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: (l) => out.push(l), teams, exportDir });
+  const vault = mkdtempSync(join(tmpdir(), 'janitor-vault-'));
+  await main(['delete', '--ids', 'XCL-1,XCL-9', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: (l) => out.push(l), settings: settings(vault) });
   const deletes = calls.filter((c) => c.query.includes('issueDelete'));
   assert.deepEqual(deletes.map((c) => c.variables.id), ['u1']);
   assert.ok(out.join('\n').includes('XCL-9'));
@@ -135,7 +150,7 @@ test('main delete: --yes がなければ消さない。候補でない ID は消
 test('main: API キーをログに出さない', async () => {
   mockFetch(() => page([issue({})]));
   const out = [];
-  await main(['check', '--json'], { env: { LINEAR_API_KEY: 'secret-123' }, log: (l) => out.push(l), teams });
+  await main(['check', '--json'], { env: { LINEAR_API_KEY: 'secret-123' }, log: (l) => out.push(l), settings: settings() });
   assert.ok(!out.join('\n').includes('secret-123'));
 });
 
@@ -154,46 +169,112 @@ test('シンボリックリンク経由で実行しても動く', async () => {
   assert.match(r.stderr, /設定ファイルの場所がありません/);
 });
 
-test('toCsv: BOM・見出し・カンマや改行や引用符を含む値を正しく書く', () => {
-  const csv = toCsv([
-    { reason: 'r', issue: issue({ identifier: 'XCL-1', title: 'a, "b"', description: '1行目\n2行目', url: 'https://x', createdAt: '2026-11-01T00:00:00Z' }) },
-  ]);
-  assert.ok(csv.startsWith('\uFEFF'));
-  const [head, row] = csv.slice(1).split('\r\n');
-  assert.equal(head, 'identifier,title,state,project,labels,assignee,createdAt,closedAt,url,reason,description');
-  assert.ok(row.startsWith('XCL-1,"a, ""b""",'));
-  assert.ok(csv.includes('"1行目\n2行目"'));
-});
-
-test('loadSettings: 書き出し先の既定は、設定ファイルと同じフォルダの exports/', () => {
+test('loadSettings: vault は設定ファイルからの相対でもよい。archiveDir の既定は Linear/<チーム>', () => {
   const dir = mkdtempSync(join(tmpdir(), 'janitor-settings-'));
   const f = join(dir, 'c.json');
   writeFileSync(f, JSON.stringify({ teams: { XCL: {} } }));
-  assert.equal(loadSettings(f).exportDir, join(dir, 'exports'));
-  writeFileSync(f, JSON.stringify({ teams: { XCL: {} }, exportDir: 'out' }));
-  assert.equal(loadSettings(f).exportDir, join(dir, 'out'));
+  assert.deepEqual(loadSettings(f), { teams: { XCL: { ...DEFAULTS, archiveDir: 'Linear/XCL' } }, vault: null, maxIssues: null });
+  writeFileSync(f, JSON.stringify({ teams: { XCL: { archiveDir: 'Dev/x' } }, vault: 'v', maxIssues: 200 }));
+  const s = loadSettings(f);
+  assert.equal(s.vault, join(dir, 'v'));
+  assert.equal(s.teams.XCL.archiveDir, 'Dev/x');
+  assert.equal(s.maxIssues, 200);
 });
 
-test('main delete --yes: 消す前に CSV を書き、その中に消す Issue がある', async () => {
+test('safeName: ファイル名に使えない文字を除き、長さを切る', () => {
+  assert.equal(safeName('a/b:c?"d" [e]#f'), 'a b c d e f');
+  assert.equal(safeName('x'.repeat(100)).length, 80);
+  assert.equal(safeName('  '), 'untitled');
+});
+
+test('issueNotePath: Project の中は Project のフォルダ、なければ No Project/<年>', () => {
+  const cfg = { archiveDir: 'Dev/x' };
+  assert.equal(issueNotePath(cfg, issue({ identifier: 'XCL-2', project: { name: 'P/1' } })), 'Dev/x/Projects/P 1/XCL-2.md');
+  assert.equal(issueNotePath(cfg, issue({ identifier: 'XCL-3' })), 'Dev/x/No Project/2026/XCL-3.md');
+});
+
+const detail = {
+  id: 'u1', identifier: 'XCL-2', title: 'API "v2"', url: 'https://linear.app/x/XCL-2', description: '本文', createdAt: '2026-11-01T00:00:00Z',
+  completedAt: '2026-11-20T00:00:00Z', canceledAt: null, state: { type: 'completed', name: 'Done' }, assignee: { name: 'A' },
+  labels: { nodes: [{ name: 'backend' }] }, project: { id: 'p1', name: 'プロフィール' }, projectMilestone: { name: 'API' },
+  parent: { identifier: 'XCL-1' }, children: { nodes: [{ identifier: 'XCL-3' }] },
+  relations: { nodes: [{ type: 'related', relatedIssue: { identifier: 'XCL-48' } }, { type: 'blocks', relatedIssue: { identifier: 'XCL-5' } }] },
+  inverseRelations: { nodes: [{ type: 'blocks', issue: { identifier: 'XCL-4' } }] },
+  attachments: { nodes: [{ title: 'PR', url: 'https://github.com/o/r/pull/9' }] },
+  comments: { nodes: [{ body: '後', createdAt: '2026-11-03T00:00:00Z', user: { name: 'B' } }, { body: '先', createdAt: '2026-11-02T00:00:00Z', user: null }] },
+};
+
+test('issueNote: frontmatter に Project・親子・関連をリンクで書き、コメントを古い順に並べる', () => {
+  const md = issueNote(detail, { team: 'XCL', cfg: { archiveDir: 'Dev/x' }, reason: 'r', archivedAt: '2026-11-28T00:00:00Z' });
+  assert.ok(md.startsWith('---\ntype: linear-issue\n'));
+  assert.match(md, /^title: "API \\"v2\\""$/m);
+  assert.match(md, /^project: "\[\[Dev\/x\/Projects\/プロフィール\/プロフィール\|プロフィール\]\]"$/m);
+  assert.match(md, /^parent: "\[\[XCL-1\]\]"$/m);
+  assert.match(md, /^children: \["\[\[XCL-3\]\]"\]$/m);
+  assert.match(md, /^related: \["\[\[XCL-48\]\]"\]$/m);
+  assert.match(md, /^blocks: \["\[\[XCL-5\]\]"\]$/m);
+  assert.match(md, /^blocked_by: \["\[\[XCL-4\]\]"\]$/m);
+  assert.match(md, /^links: \["https:\/\/github.com\/o\/r\/pull\/9"\]$/m);
+  assert.match(md, /^closed: 2026-11-20$/m);
+  assert.match(md, /# XCL-2 API "v2"\n\n本文/);
+  assert.ok(md.indexOf('先') < md.indexOf('後'));
+  assert.match(md, /### 不明 · 2026-11-02/);
+});
+
+const projectData = {
+  name: 'プロフィール', description: '## 目的\n作る', url: 'https://linear.app/p', startedAt: '2026-11-01T00:00:00Z', completedAt: '2026-11-27T00:00:00Z',
+  canceledAt: null, status: { name: 'Completed' },
+  projectMilestones: { nodes: [{ name: '画面', sortOrder: 2 }, { name: 'API', sortOrder: 1 }] },
+  issues: { nodes: [
+    { identifier: 'XCL-3', title: '子', state: { name: 'Done' }, parent: { identifier: 'XCL-1' }, projectMilestone: { name: 'API' } },
+    { identifier: 'XCL-1', title: '親', state: { name: 'Done' }, parent: null, projectMilestone: { name: 'API' } },
+    { identifier: 'XCL-2', title: '画面', state: { name: 'Canceled' }, parent: null, projectMilestone: { name: '画面' } },
+    { identifier: 'XCL-9', title: 'なし', state: { name: 'Done' }, parent: { identifier: 'XCL-100' }, projectMilestone: null },
+  ] },
+};
+
+test('projectNote: マイルストーンの順に並べ、サブ Issue を字下げする。説明を残す', () => {
+  const md = projectNote(projectData, { team: 'XCL', archivedAt: '2026-11-28T00:00:00Z' });
+  assert.match(md, /^type: linear-project$/m);
+  assert.match(md, /## 説明\n\n## 目的\n作る/);
+  const api = md.indexOf('### API');
+  const screen = md.indexOf('### 画面');
+  const none = md.indexOf('### マイルストーンなし');
+  assert.ok(api > 0 && api < screen && screen < none);
+  assert.ok(md.includes('- [[XCL-1]] 親 (Done)\n  - [[XCL-3]] 子 (Done)'));
+  assert.ok(md.includes('- [[XCL-9]] なし (Done)')); // 親が Project の外なら、上の段に置く
+});
+
+test('main delete --yes: vault に Issue と Project のノートを書いてから消す', async () => {
+  const vault = mkdtempSync(join(tmpdir(), 'janitor-vault-'));
+  const list = [issue({ id: 'u1', identifier: 'XCL-2', project: { id: 'p1', name: 'プロフィール', status: { type: 'completed' } } })];
+  const handler = linearMock({ list, detail, project: projectData });
   const order = [];
   globalThis.fetch = async (_url, init) => {
     const body = JSON.parse(init.body);
-    if (body.query.includes('issueDelete')) order.push(`delete:${readdirSync(exportDir).length}`);
-    const data = body.query.includes('issueDelete') ? { data: { issueDelete: { success: true } } } : page([issue({ id: 'u1', identifier: 'XCL-1' })]);
-    return { ok: true, status: 200, json: async () => data };
+    if (body.query.includes('issueDelete')) order.push(`delete:${existsSync(join(vault, 'Dev/x/Projects/プロフィール/XCL-2.md'))}`);
+    return { ok: true, status: 200, json: async () => handler(body) };
   };
-  const exportDir = mkdtempSync(join(tmpdir(), 'janitor-export-'));
-  await main(['delete', '--ids', 'XCL-1', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, teams, exportDir });
-  const files = readdirSync(exportDir);
-  assert.equal(files.length, 1);
-  assert.match(readFileSync(join(exportDir, files[0]), 'utf8'), /XCL-1/);
-  assert.deepEqual(order, ['delete:1']); // 消すときには、もう書き出してある
+  assert.equal(await main(['delete', '--ids', 'XCL-2', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, settings: settings(vault) }), 0);
+  assert.deepEqual(order, ['delete:true']);
+  assert.match(readFileSync(join(vault, 'Dev/x/Projects/プロフィール/プロフィール.md'), 'utf8'), /\[\[XCL-1\]\] 親/);
 });
 
-test('main delete --yes: 書き出せなければ、何も消さない', async () => {
-  const calls = mockFetch((b) => (b.query.includes('issueDelete') ? { data: { issueDelete: { success: true } } } : page([issue({ id: 'u1', identifier: 'XCL-1' })])));
+test('main delete --yes: vault がない・設定されていない・書けないときは、何も消さない', async () => {
   const blocker = join(mkdtempSync(join(tmpdir(), 'janitor-block-')), 'file');
-  writeFileSync(blocker, 'x'); // ファイルの下にはフォルダを作れない
-  await assert.rejects(() => main(['delete', '--ids', 'XCL-1', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, teams, exportDir: join(blocker, 'exports') }));
-  assert.ok(!calls.some((c) => c.query.includes('issueDelete')));
+  writeFileSync(blocker, 'x');
+  const badTeams = { XCL: { ...teams.XCL, archiveDir: 'file/sub' } }; // ファイルの下にはフォルダを作れない
+  for (const s of [settings(null), settings('/no/such/vault'), { teams: badTeams, vault: join(blocker, '..'), maxIssues: null }]) {
+    const calls = mockFetch(linearMock());
+    await assert.rejects(() => main(['delete', '--ids', 'XCL-1', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, settings: s }));
+    assert.ok(!calls.some((c) => c.query.includes('issueDelete')));
+  }
+});
+
+test('main count: 数と、上限までの空きを出す', async () => {
+  const countNodes = [{ state: { type: 'started' } }, { state: { type: 'completed' } }, { state: { type: 'backlog' } }];
+  mockFetch(linearMock({ countNodes }));
+  const out = [];
+  assert.equal(await main(['count', '--json'], { env: { LINEAR_API_KEY: 'k' }, log: (l) => out.push(l), settings: settings(null, 5) }), 0);
+  assert.deepEqual(JSON.parse(out[0]), { total: 3, open: 2, closed: 1, maxIssues: 5, room: 2 });
 });

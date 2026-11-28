@@ -33,7 +33,18 @@ chmod 600 ~/.config/agent-dev-kit/linear-api-key
 
 終わった作業を片付け、Linear に今の作業だけが見える状態を保つため、閉じた Issue を消す。GitHub の Issue は残る。消した Issue は、Linear の「最近削除した項目」に 30 日残る。
 
-消す前に、消す Issue を bot のフォルダの `exports/linear-deleted-<日時>.csv` に書き出す (ID、タイトル、状態、Project、ラベル、担当者、作成日、閉じた日、URL、理由、説明。Excel で開ける UTF-8)。書き出せなければ消さない。書き出し先は設定の `exportDir` で変えられる。
+消す前に、Issue と Project を Obsidian の vault に Markdown で残す。書けなければ消さない。vault の作り方とノートの形は [`docs/obsidian.md`](../docs/obsidian.md)。
+
+設定 (`linear-janitor.json`) の項目:
+
+| 項目 | 内容 |
+|---|---|
+| `vault` | Obsidian の vault の場所 (WSL なら `/mnt/c/Users/<you>/Obsidian/Main`)。ないと消さない |
+| `maxIssues` | Linear に置く Issue の上限。`count` が空きを出し、Manager は空きの分だけ Issue を作る |
+| `teams.<キー>.archiveDir` | vault の中の書き出し先 (例: `Dev/x-clone`)。既定は `Linear/<キー>` |
+| `teams.<キー>.noProjectDays` | Project なしの Issue を、閉じてから何日で消すか (既定 7) |
+| `teams.<キー>.deleteCanceled` | Canceled の Issue も消すか (既定 true) |
+| `teams.<キー>.keepProjects` / `keepLabel` | 消さない Project の名前 / ラベル (既定 `keep`) |
 
 決まりは [`linear-janitor/janitor.mjs`](linear-janitor/janitor.mjs) の先頭、値は bot のフォルダの `linear-janitor.json` (ひな形は [`config.example.json`](linear-janitor/config.example.json))。チームを足すときは、その設定に 1 行足す。手で残したい Issue には `keep` のラベルを付ける。
 
@@ -42,6 +53,7 @@ chmod 600 ~/.config/agent-dev-kit/linear-api-key
 ```bash
 node "$B/kit/ops/linear-janitor/janitor.mjs" check --config "$B/linear-janitor.json"              # 候補の一覧 (何も変えない)
 node "$B/kit/ops/linear-janitor/janitor.mjs" delete --config "$B/linear-janitor.json" --ids XCL-1 # 消す一覧 (確認だけ)
+node "$B/kit/ops/linear-janitor/janitor.mjs" count --config "$B/linear-janitor.json"              # Issue の数と、上限までの空き
 ```
 
 毎日の automation (候補があるときだけ bot が起きる。候補がなければ precheck が 3 で終わり、AI を使わない):
