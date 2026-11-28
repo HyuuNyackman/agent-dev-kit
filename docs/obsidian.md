@@ -5,7 +5,7 @@ linear-janitor は、Linear の Issue を消す前に、Issue と Project を Ob
 ## 1. vault を作る
 
 1. Obsidian を入れる。WSL を使う PC でも、**Windows 版**を入れる (WSL の中で GUI を動かすと遅く、不具合が多い)。
-2. vault のフォルダを作る。例: `C:\Users\<you>\Obsidian\Main`。
+2. vault のフォルダを作る。例: `C:\Users\<you>\obsidian-vault`。
    - `Documents` や OneDrive が同期するフォルダの下には置かない (git と OneDrive が同じファイルを取り合う)。
    - Windows Defender の除外に入れると軽くなる。
 3. Obsidian で「フォルダを保管庫として開く」から、そのフォルダを開く。
@@ -25,7 +25,7 @@ WSL に Linux 版を入れ (Flatpak + WSLg)、vault も WSL に置く構成も�
 フォルダの例 (janitor が書くのは `Dev/<repo>/` の中だけ):
 
 ```text
-Main/
+obsidian-vault/
 ├─ Inbox/  Ideas/  Articles/  Templates/
 └─ Dev/
    └─ x-clone/
@@ -36,7 +36,7 @@ Main/
 
 ## 2. private の git で同期する
 
-1. GitHub に private のリポジトリを作る (例: `vault`)。
+1. GitHub に private のリポジトリを作る (例: `obsidian-vault`)。
 2. vault のフォルダで `git init` し、`.gitignore` を置いて push する。
 
    ```gitignore
@@ -56,7 +56,7 @@ ops の bot のフォルダの `linear-janitor.json` に、vault の場所と書
 
 ```json
 {
-  "vault": "/mnt/c/Users/<you>/Obsidian/Main",
+  "vault": "/mnt/c/Users/<you>/obsidian-vault",
   "maxIssues": 200,
   "teams": { "XCL": { "archiveDir": "Dev/x-clone" } }
 }

@@ -39,7 +39,7 @@ chmod 600 ~/.config/agent-dev-kit/linear-api-key
 
 | 項目 | 内容 |
 |---|---|
-| `vault` | Obsidian の vault の場所 (WSL なら `/mnt/c/Users/<you>/Obsidian/Main`)。ないと消さない |
+| `vault` | Obsidian の vault の場所 (WSL なら `/mnt/c/Users/<you>/obsidian-vault`)。ないと消さない |
 | `maxIssues` | Linear に置く Issue の上限。`count` が空きを出し、Manager は空きの分だけ Issue を作る |
 | `teams.<キー>.archiveDir` | vault の中の書き出し先 (例: `Dev/x-clone`)。既定は `Linear/<キー>` |
 | `teams.<キー>.noProjectDays` | Project なしの Issue を、閉じてから何日で消すか (既定 7) |
