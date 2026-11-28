@@ -72,6 +72,17 @@ ops の bot のフォルダの `linear-janitor.json` に、vault の場所と書
 - まだ消していない Issue へのリンクは「未作成」になり、その Issue を書いたときにつながる。
 - 画像は残さない (Linear の画像の URL は、Issue を消すと開けなくなる)。
 
-## 5. 一覧を見る (Bases)
+## 5. Linear に近い見た目で見る (Bases)
 
-Obsidian の標準の **Bases** で表を作る。`Dev/x-clone/` で新しいベースを作り、フィルターを「`type` が `linear-issue`」にして、列に `title`・`project`・`state`・`labels`・`closed` を足す。Project ごとに見るときは `project` で並べ替えるか、`type` が `linear-project` のベースを別に作る。グラフビューでは、親子と関連のつながりが見える。
+janitor は、初めてノートを書くときに `Dev/<repo>/Linear.base` を作る (Obsidian の標準の Bases)。人が書き換えてよく、janitor は上書きしない。開くと、次の表示を切り替えられる。
+
+| 表示 | 中身 |
+|---|---|
+| Issue (Project ごと) | Issue の表を Project ごとにまとめる。ID・タイトル・マイルストーン・状態・ラベル・閉じた日 |
+| 状態のボード | 状態 (Done・Canceled など) を列にしたカンバン |
+| Project | Project の表。状態・始めた日・閉じた日 |
+| この Project のボード | マイルストーンを列にしたカンバン。Project のノートの「ボード」に埋め込んである |
+
+`Linear.base` は、置いたフォルダの中だけを見る (`file.inFolder(this.file.folder)`)。Project のノートに埋め込むと、その Project のフォルダの Issue だけが出る。カンバンは Obsidian 1.14 以降。グラフビューでは、親子と関連のつながりが見える。
+
+vault に残るのは、消した (閉じた) Issue だけ。作業中の Issue は Linear で見る。

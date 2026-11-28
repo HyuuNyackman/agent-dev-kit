@@ -210,6 +210,82 @@ export function issueNotePath(cfg, issue) {
 }
 const noteLinkTarget = (path) => path.replace(/\\/g, '/').replace(/\.md$/, '');
 
+// Obsidian の Bases の定義。Linear に近い見た目 (Project ごとの一覧、状態とマイルストーンのボード) で見る。
+// 人が書き換えてよいので、なければ作るだけで、上書きしない。
+export const BASE_FILE = 'Linear.base';
+export function baseDefinition() {
+  return `# linear-janitor が作った。書き換えてよい (janitor は上書きしない)。
+filters:
+  and:
+    - file.inFolder(this.file.folder)
+properties:
+  id:
+    displayName: ID
+  title:
+    displayName: タイトル
+  project:
+    displayName: Project
+  milestone:
+    displayName: マイルストーン
+  state:
+    displayName: 状態
+  labels:
+    displayName: ラベル
+  closed:
+    displayName: 閉じた日
+views:
+  - type: table
+    name: Issue (Project ごと)
+    filters:
+      and:
+        - 'type == "linear-issue"'
+    groupBy:
+      property: note.project
+      direction: ASC
+    order:
+      - id
+      - title
+      - milestone
+      - state
+      - labels
+      - closed
+  - type: kanban
+    name: 状態のボード
+    filters:
+      and:
+        - 'type == "linear-issue"'
+    groupBy:
+      property: note.state
+      direction: ASC
+    groupOrder:
+      - Backlog
+      - Todo
+      - In Progress
+      - In Review
+      - Done
+      - Canceled
+  - type: table
+    name: Project
+    filters:
+      and:
+        - 'type == "linear-project"'
+    order:
+      - title
+      - status
+      - started
+      - closed
+  - type: kanban
+    name: この Project のボード
+    filters:
+      and:
+        - 'type == "linear-issue"'
+    groupBy:
+      property: note.milestone
+      direction: ASC
+`;
+}
+const baseLinkTarget = (cfg) => noteLinkTarget(join(cfg.archiveDir, BASE_FILE));
+
 export function issueNote(issue, { team, cfg, reason, archivedAt }) {
   const related = new Set();
   const blocks = [];
@@ -272,7 +348,7 @@ export function issueNote(issue, { team, cfg, reason, archivedAt }) {
 const isSyncNotice = (c) => !c.user && /^This comment thread is synced to a corresponding/.test(c.body ?? '');
 
 // Project のノート。Issue をマイルストーンごとに並べ、サブ Issue は字下げする。
-export function projectNote(project, { team, archivedAt }) {
+export function projectNote(project, { team, archivedAt, cfg }) {
   const issues = project.issues?.nodes ?? [];
   const inProject = new Set(issues.map((i) => i.identifier));
   const childrenOf = new Map();
@@ -318,6 +394,7 @@ export function projectNote(project, { team, archivedAt }) {
     '## Issue',
     '',
     ...(list.length ? list : ['(なし)', '']),
+    ...(cfg ? ['## ボード', '', `![[${baseLinkTarget(cfg)}#この Project のボード]]`, ''] : []),
   ].join('\n');
 }
 
@@ -339,8 +416,15 @@ export async function archiveToVault(apiKey, targets, { teams, vault, now = new 
   for (const [id, { team, cfg }] of projects) {
     const { project } = await gql(apiKey, PROJECT_DETAIL, { id });
     const rel = projectNotePath(cfg, project.name);
-    write(join(vault, rel), projectNote(project, { team, archivedAt }));
+    write(join(vault, rel), projectNote(project, { team, archivedAt, cfg }));
     written.push(rel);
+  }
+  for (const cfg of new Set(targets.map((t) => teams[t.team]))) {
+    const rel = join(cfg.archiveDir, BASE_FILE);
+    if (!existsSync(join(vault, rel))) {
+      write(join(vault, rel), baseDefinition());
+      written.push(rel);
+    }
   }
   for (const rel of written) log(`  書いた: ${rel}`);
   return written;

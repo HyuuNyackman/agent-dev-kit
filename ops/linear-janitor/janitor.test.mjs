@@ -250,6 +250,9 @@ test('projectNote: マイルストーンの順に並べ、サブ Issue を字下
   assert.ok(api > 0 && api < screen && screen < none);
   assert.ok(md.includes('- [[XCL-1]] 親 (Done)\n  - [[XCL-3]] 子 (Done)'));
   assert.ok(md.includes('- [[XCL-9]] なし (Done)')); // 親が Project の外なら、上の段に置く
+  assert.ok(!md.includes('## ボード')); // cfg がなければ、ボードを埋め込まない
+  const withBoard = projectNote(projectData, { team: 'XCL', archivedAt: '2026-11-28T00:00:00Z', cfg: { archiveDir: 'Dev/x' } });
+  assert.ok(withBoard.includes('![[Dev/x/Linear.base#この Project のボード]]'));
 });
 
 test('main delete --yes: vault に Issue と Project のノートを書いてから消す', async () => {
@@ -265,6 +268,12 @@ test('main delete --yes: vault に Issue と Project のノートを書いてか
   assert.equal(await main(['delete', '--ids', 'XCL-2', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, settings: settings(vault) }), 0);
   assert.deepEqual(order, ['delete:true']);
   assert.match(readFileSync(join(vault, 'Dev/x/Projects/プロフィール/プロフィール.md'), 'utf8'), /\[\[XCL-1\]\] 親/);
+  // Bases の定義を作る。人が書き換えたものは上書きしない
+  const base = join(vault, 'Dev/x/Linear.base');
+  assert.match(readFileSync(base, 'utf8'), /type: kanban/);
+  writeFileSync(base, 'mine');
+  await main(['delete', '--ids', 'XCL-2', '--yes'], { env: { LINEAR_API_KEY: 'k' }, log: () => {}, settings: settings(vault) });
+  assert.equal(readFileSync(base, 'utf8'), 'mine');
 });
 
 test('main delete --yes: vault がない・設定されていない・書けないときは、何も消さない', async () => {
