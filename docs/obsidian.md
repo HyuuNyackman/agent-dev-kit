@@ -10,6 +10,18 @@ linear-janitor は、Linear の Issue を消す前に、Issue と Project を Ob
    - Windows Defender の除外に入れると軽くなる。
 3. Obsidian で「フォルダを保管庫として開く」から、そのフォルダを開く。
 
+### WSL 版にしない理由
+
+WSL に Linux 版を入れ (Flatpak + WSLg)、vault も WSL に置く構成もある。WSL のファイル名 (`>` など、Windows で使えない文字) を含むリポジトリをそのまま開きたいときは、そのほうがよい。ここでは次の理由で Windows 版にする。
+
+- **日本語入力**: WSLg のアプリでは Windows の IME が使えず、fcitx5 + Mozc を入れる。変換のキーや候補の表示が不完全なことがある。日々のメモや記事を書くには向かない。
+- **Obsidian Git**: Flatpak 版は sandbox の中で動き、git や SSH の鍵に届かないことがある (Obsidian Git の作者も勧めていない)。
+- **よく言われる問題が、この構成では起きない**:
+  - `\wsl$` の vault を Windows 版で開くと、ファイルの見張りが `EISDIR` で失敗することがある → vault は C: に置くので、`\wsl$` を通らない。
+  - Windows で clone すると、Linux で作ったファイル名が使えないことがある → vault は Windows で作り、janitor はファイル名から使えない文字を除く。
+  - WSL2 では、Windows 側の変更が WSL の inotify に届かない → 向きが逆で、ここでは WSL が書き、Windows の Obsidian が見張る。WSL から `/mnt/c` に書いたファイルを、Windows の見張り (FileSystemWatcher) が拾うことを確かめた。
+- **欠点**: WSL から `/mnt/c` の読み書きは遅い。janitor が 1 日に数ファイル書くだけなら困らない。エージェントが vault を大量に読み書きするようになったら、見直す。
+
 フォルダの例 (janitor が書くのは `Dev/<repo>/` の中だけ):
 
 ```text
