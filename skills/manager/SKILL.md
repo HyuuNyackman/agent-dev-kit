@@ -32,16 +32,18 @@ disable-model-invocation: true
 - ライブラリやサービスを、いくつかの候補から選ぶ
 - 既存のコードや外部の仕様が分からず、設計の前提が置けない
 
-調べなくても設計できるなら飛ばす。調査担当は読むだけで、コードを変えず PR を作らない。出典つきの調査メモを Obsidian の vault の `Dev/<repo>/Research/<日付> <題>.md` に書き、要約と結論を返す。
+調べなくても設計できるなら飛ばす。調査担当は読むだけで、コードを変えず PR を作らない。出典つきの調査メモを Obsidian の vault の `<archiveDir>/Research/<日付> <題>.md` (Issue のノートと同じフォルダの下) に書き、要約と結論を返す。
 
-1. vault の場所を、ops の bot の設定 (`linear-janitor.json` の `vault`) から読む。リポジトリには書かない (git に入れない)。
+1. vault の場所と書き込み先を、ops の bot の設定 (`linear-janitor.json`) から読む。janitor が Issue のノートを置くのと同じところにする。リポジトリには書かない (git に入れない)。
+   - `VAULT`: `vault` の値。
+   - `RESEARCH_DIR`: `teams.<チームのキー>.archiveDir` があれば `<archiveDir>/Research`、なければ janitor の既定に合わせて `Linear/<チームのキー>/Research`。チームのキーは `AGENTS.md` の表の Linear のチーム。
 
    ```bash
    B=$(dirname "$(grep -l '"name": "ops"' ~/.orca/bots/*/bot.json)")
-   node -e 'const c=require(process.argv[1]); console.log(c.vault ?? "")' "$B/linear-janitor.json"
+   node -e 'const [p,k]=process.argv.slice(1); const c=require(p); console.log(c.vault ?? ""); console.log(`${c.teams?.[k]?.archiveDir || `Linear/${k}`}/Research`)' "$B/linear-janitor.json" ABC   # 1 行目が VAULT、2 行目が RESEARCH_DIR
    ```
 
-   相対パスなら、`linear-janitor.json` のフォルダからのパスにする。ops の bot がない、`vault` がない、フォルダがないときは、`VAULT` を「なし」にする (調査担当は、メモを書かずに要約だけ返す)。
+   `vault` が相対パスなら、`linear-janitor.json` のフォルダからのパスにする。ops の bot がない、`vault` がない、フォルダがないときは、`VAULT` を「なし」にする (調査担当は、メモを書かずに要約だけ返す)。
 2. spec を `templates/researcher.md` から作り、起動する。1 つの問いのまとまりに 1 つのワーカーにする。
 
    ```text
@@ -132,7 +134,7 @@ In Progress の Project に、**承認された一覧にない** Issue を足す
 | `TOPIC` / `QUESTIONS` | 調査担当: 調べることの題 / 答えてほしい問い (箇条書き) |
 | `RELATED` | 調査担当: 関係する Project・Issue・ADR (なければ「なし」) |
 | `VAULT` | 調査担当: vault の場所。`linear-janitor.json` の `vault` から読む (手順 1.5)。なければ「なし」 |
-| `RESEARCH_DIR` | 調査担当: vault の中の書き込み先 `Dev/<repo>/Research` (`<repo>` はリポジトリの名前) |
+| `RESEARCH_DIR` | 調査担当: vault の中の書き込み先。`linear-janitor.json` の `teams.<チームのキー>.archiveDir` があれば `<archiveDir>/Research`、なければ `Linear/<チームのキー>/Research` (手順 1.5) |
 
 ## 途中の依頼と復旧
 

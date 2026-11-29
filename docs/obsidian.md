@@ -22,7 +22,7 @@ WSL に Linux 版を入れ (Flatpak + WSLg)、vault も WSL に置く構成も�
   - WSL2 では、Windows 側の変更が WSL の inotify に届かない → 向きが逆で、ここでは WSL が書き、Windows の Obsidian が見張る。WSL から `/mnt/c` に書いたファイルを、Windows の見張り (FileSystemWatcher) が拾うことを確かめた。
 - **欠点**: WSL から `/mnt/c` の読み書きは遅い。janitor が 1 日に数ファイル書くだけなら困らない。エージェントが vault を大量に読み書きするようになったら、見直す。
 
-フォルダの例 (janitor と調査担当が書くのは `Dev/<repo>/` の中だけ):
+フォルダの例 (janitor と調査担当が書くのは、チームの `archiveDir` (ここでは `Dev/my-project`) の中だけ):
 
 ```text
 obsidian-vault/
@@ -92,8 +92,8 @@ vault に残るのは、消した (閉じた) Issue だけ。作業中の Issue 
 
 Manager が設計の前に調査担当を起動すると (`skills/manager/SKILL.md` の手順 1.5)、調査担当は 1 つの調査につき 1 つのノートを書く。設計メモと ADR は、結論と主な出典を自分の中に写し、調査メモはファイル名 (`<日付> <題>`) で参照する。vault は private なので、公開のリポジトリから vault へのリンクはたどれない。
 
-- 置き場所: `Dev/<repo>/Research/<日付> <題>.md` (`<repo>` はリポジトリの名前)。日付は `YYYY-MM-DD`、題は短い日本語。ファイル名に使えない文字は除く。
-- vault の場所は、janitor と同じく ops の bot のフォルダの `linear-janitor.json` の `vault` から読む。リポジトリには書かない。
+- 置き場所: `<archiveDir>/Research/<日付> <題>.md`。`<archiveDir>` は janitor が Issue のノートを置くフォルダで、`linear-janitor.json` の `teams.<チームのキー>.archiveDir`、なければ janitor の既定の `Linear/<チームのキー>`。日付は `YYYY-MM-DD`、題は短い日本語。ファイル名に使えない文字は除く。
+- vault の場所と `archiveDir` は、janitor と同じく ops の bot のフォルダの `linear-janitor.json` から読む (Manager が spec に埋める)。リポジトリには書かない。
 - vault がないとき (設定がない、フォルダがない)、調査担当はメモを書かず、要約と本文を Manager に返して、書いていないことを伝える。
 - 調査担当が書くのは、このノートだけ。janitor は `Research/` に触らない。
 

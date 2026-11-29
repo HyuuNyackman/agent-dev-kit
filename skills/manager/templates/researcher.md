@@ -13,7 +13,7 @@
 {{REQUIREMENTS}}
 - 関係する Project・Issue・ADR: {{RELATED}}
 - vault: {{VAULT}}
-- 書き込み先: `{{RESEARCH_DIR}}/<日付> <題>.md`
+- 書き込み先: `{{RESEARCH_DIR}}/<日付> <題>.md` (vault からの相対。Issue のノートと同じ `archiveDir` の下の `Research`)
 
 ## 手順
 
