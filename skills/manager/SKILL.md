@@ -107,7 +107,7 @@ orca orchestration worker-start --environment local --task <task_id> \
 起こされるたびに `task-list --ready` を確かめ、依存が解けたタスクを起動する (自動では起動しない)。
 
 - **Developer**: ワーカーが CI を待って直している。通っていれば自動でマージされるので、何もしない。3 回で直らなければ、`human:task` か `human:decision` を付けて人に伝える。
-- **追加のレビュー (任意)**: 課金・認証・RLS・migration の Issue は、Reviewer (`templates/reviewer.md`) を、Reviewer のエージェントとモデル (既定は Developer と別のエージェント) で起動してもよい。重大な指摘は `send --to dispatch:<Developer の id>` で直させる (3 往復まで)。
+- **追加のレビュー (任意)**: 課金・認証・RLS・migration の Issue は、Reviewer (`templates/reviewer.md`) を、Reviewer のエージェントとモデルで起動してもよい。重大な指摘は `send --to dispatch:<Developer の id>` で直させる (3 往復まで)。
 - **追加のテスト (任意)**: リスクの高い Issue は、マージ後に Tester (`templates/tester.md`、ブランチ `agent/<key>-test`) を起動する。
 - ワーカーが報告した技術負債は、`AGENTS.md` の手順で Issue にする。今の Project に入れるなら、下の「承認の後に Issue を足すとき」に従う。
 - 報告を受け取ったワーカーは `worker-release` で片付ける (新しい worktree のワーカーは開いたまま残るため)。
@@ -125,7 +125,7 @@ orca orchestration worker-start --environment local --task <task_id> \
 | Researcher (調査担当) | `templates/researcher.md` | `claude` | `claude-opus-5-5` |
 | Designer (設計担当) | `templates/designer.md` | `claude` | `claude-opus-5-5` |
 | Developer | `templates/developer.md` | `claude` | `claude-sonnet-5-5` |
-| Reviewer | `templates/reviewer.md` | `codex` | `-` |
+| Reviewer | `templates/reviewer.md` | `claude` | `claude-opus-5-5` |
 | Tester | `templates/tester.md` | `claude` | `claude-sonnet-5-5` |
 
 ID は provider の model id をそのまま書く (`opus` のような別名は、Orca を通して通る保証がない)。
@@ -142,7 +142,7 @@ ID は provider の model id をそのまま書く (`opus` のような別名は
 | ワーカー: Researcher | `claude` / `claude-sonnet-5-5` |
 ```
 
-Researcher は既定値の `claude-opus-5-5` ではなく `--agent claude --model claude-sonnet-5-5` で、ほかの役割は既定値で起動する (Developer なら `--agent claude --model claude-sonnet-5-5`、Reviewer なら `--agent codex` で `--model` なし)。役割の行が 1 つもなければ、すべての役割が既定値で起動する。
+Researcher は既定値の `claude-opus-5-5` ではなく `--agent claude --model claude-sonnet-5-5` で、ほかの役割は既定値で起動する (Developer なら `--agent claude --model claude-sonnet-5-5`、Reviewer なら `--agent claude --model claude-opus-5-5`)。役割の行が 1 つもなければ、すべての役割が既定値で起動する。
 
 ## 承認の後に Issue を足すとき
 
