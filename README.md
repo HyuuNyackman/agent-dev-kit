@@ -7,7 +7,7 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 
 | パス | 内容 | 配り方 |
 |---|---|---|
-| `skills/manager/` | Manager の手順 (`/manager`)、ワーカーの指示書 (`templates/`)、Project の説明のテンプレート (`templates/project.md`) | APM |
+| `skills/manager/` | Manager の手順 (`/manager`)、役割ごとのエージェントとモデルの既定値、ワーカーの指示書 (`templates/`)、Project の説明のテンプレート (`templates/project.md`) | APM |
 | `skills/commit-rules/`、`skills/pr-rules/` | コミット・ブランチ・PR の規約 (`agent/<key>-<slug>`) | APM |
 | `.github/workflows/agent-auto-merge.yml` | エージェントの PR に自動マージを設定する再利用ワークフロー | `uses: ...@<SHA>` |
 | `.github/workflows/agent-claude-review.yml` | Claude で PR をレビューし、結果を必須チェックにする再利用ワークフロー (手順は `skills/ci-code-review/`、判定は `scripts/ci/review-state.mjs`) | `uses: ...@<SHA>` |

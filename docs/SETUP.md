@@ -20,6 +20,7 @@ dependencies:
 ## 2. AGENTS.md と PR テンプレート
 
 - `templates/AGENTS.section.md` を `AGENTS.md` に貼り、`<...>` を埋める。manager スキルは、この表から値を読む。
+  ワーカーのエージェントとモデルを役割ごとに変えるときは、表に `ワーカー: <役割>` の行を足す (書き方はテンプレートのコメント。書かない役割は manager スキルの既定値)。
 - `templates/.github/pull_request_template.md` を `.github/` に置く (pr-rules の本文と同じ形)。
 
 ## 3. 権限の設定
