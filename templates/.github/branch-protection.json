@@ -1,5 +1,6 @@
 {
   "required_checks": ["test / test", "ci / claude-review"],
   "develop_branch": "develop",
-  "main_branch": "main"
+  "main_branch": "main",
+  "delete_branch_on_merge": true
 }

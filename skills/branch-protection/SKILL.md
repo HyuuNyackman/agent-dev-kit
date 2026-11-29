@@ -25,7 +25,7 @@ AI にマージさせないための本体 (`docs/SETUP.md` の §5) を、GitHu
 |---|---|
 | develop | PR 必須、必須チェック (設定ファイルの一覧)、承認は 0 人、force push と削除の禁止。管理者は迂回できる (必須チェックがどうしても通らない PR を、管理者が確かめてマージする逃げ道) |
 | main | develop と同じに加えて、管理者にも強制する |
-| リポジトリ | 自動マージを許可する (`allow_auto_merge`)、マージの後にブランチを消す (`delete_branch_on_merge`) |
+| リポジトリ | 自動マージを許可する (`allow_auto_merge`)、マージの後にブランチを消す (`delete_branch_on_merge`。設定ファイルで切れる) |
 
 承認が 0 人なのは、一人の運用では自分の PR を承認できないため。`agent/*`・`feature/*` は保護しない。
 保護は丸ごと置き換えるので、GitHub の画面で足した保護の設定 (承認の人数など) は、実行すると消える。変えたいときは、このスキルを直す。
@@ -38,7 +38,8 @@ AI にマージさせないための本体 (`docs/SETUP.md` の §5) を、GitHu
 {
   "required_checks": ["test / test", "ci / claude-review"],
   "develop_branch": "develop",
-  "main_branch": "main"
+  "main_branch": "main",
+  "delete_branch_on_merge": true
 }
 ```
 
@@ -47,6 +48,7 @@ AI にマージさせないための本体 (`docs/SETUP.md` の §5) を、GitHu
 | `required_checks` | はい | 必須チェックの名前の配列。空にしない。同じ名前を 2 回書かない |
 | `develop_branch` | いいえ | 統合のブランチ。省くと `develop` |
 | `main_branch` | いいえ | リリースのブランチ。省くと `main`。`develop_branch` と違う名前にする |
+| `delete_branch_on_merge` | いいえ | マージの後に、GitHub が head のブランチを消すか (真偽値)。省くと `true`。`false` にする例: CI が PR の後片付け (Preview の削除など) を済ませてから、自分でブランチを消す (消せなければブランチが残り、気づける) |
 
 ほかのキーがあると、書き間違いとみなして止まる。
 
