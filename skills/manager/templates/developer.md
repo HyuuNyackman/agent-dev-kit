@@ -20,7 +20,7 @@
 
 1. `AGENTS.md`、commit-rules、pr-rules、設計メモを読む。
 2. 今のブランチが `{{BRANCH}}` でなければ、`git switch -c {{BRANCH}}` で作る。
-3. テストケースを先にテストに落とし、実装する。DB を変えるときは、新しい migration と pgTAP のテストを付ける。
+3. テストケースを先にテストに落とし、実装する。DB を変えるときは、新しい migration と、その DB のテストを付ける。
 4. 確認のコマンドを通す: {{CHECK_COMMANDS}}
 5. コミットし、push し、PR を作る (commit-rules・pr-rules)。
 6. **CI を待つ**。待っている間は出力を捨て、最後に結果だけを読む:

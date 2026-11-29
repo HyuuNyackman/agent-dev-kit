@@ -25,12 +25,13 @@ dependencies:
 ## 3. 権限の設定
 
 `templates/.claude/settings.json` を `.claude/settings.json` に置く (既にあれば `deny` を足す)。
+テンプレートは、どのプロジェクトにも当てはまるものだけを入れてある。デプロイや本番 DB への反映のコマンド (例: `supabase db push`、`wrangler deploy`、`eas submit`) は、プロジェクトに合わせて `deny` に足す。
 これは補助でしかない。自動承認のモードでは効かない場合があり、`git push origin HEAD:develop` のような書き方も防げない。最終的な防御は §5 の GitHub の設定。
 
 ## 4. CI と自動マージ
 
-- `.github/workflows/auto-merge.yml` から、再利用ワークフローを呼ぶ (書き方は `agent-auto-merge.yml` の先頭のコメント)。agent-dev-kit は private なので、呼べるのは private のリポジトリだけ。agent-dev-kit の Settings → Actions → General → Access で、持ち主のリポジトリからのアクセスを許す。
-- 必須チェックにするもの: lint・typecheck・test、DB のテスト、Claude のレビュー (claude-code-action)。
+- `.github/workflows/auto-merge.yml` から、再利用ワークフローを呼ぶ (書き方は `agent-auto-merge.yml` の先頭のコメント)。agent-dev-kit が public なら、どのリポジトリからも呼べる。private にしている場合は、呼べるのは同じ持ち主の private のリポジトリだけで、agent-dev-kit の Settings → Actions → General → Access で、持ち主のリポジトリからのアクセスを許す。
+- 必須チェックにするもの: lint・型・テスト、(DB があれば) DB のテスト、AI のレビュー。
 - リポジトリの設定で「Allow auto-merge」を有効にする。
 
 ## 5. GitHub のブランチ保護 (AI にマージさせないための本体)
@@ -42,7 +43,7 @@ dependencies:
 ## 6. Linear の設定
 
 - 作業のまとまりは Project で、承認は Project の状態で表す (Planned = Manager の提案、In Progress = 人の承認)。標準の Project の状態で足りる。Cycle は使わなくてよい。
-- Workflow の GitHub の自動化: コミットか PR で In Progress、マージで Done。ブランチ名かコミットに Issue のキー (`xcl-12` など) があれば動く。
+- Workflow の GitHub の自動化: コミットか PR で In Progress、マージで Done。ブランチ名かコミットに Issue のキー (`abc-12` など) があれば動く。
 - ラベルを作る: `human:decision`、`human:task`、`local-db`、`keep`。
 - 自動アーカイブを最短 (1 か月) にする。閉じた Issue は、ops の bot の linear-janitor が決まりに従って消す ([`ops/README.md`](../ops/README.md))。消す前に Obsidian の vault に残す ([`obsidian.md`](obsidian.md))。新しいチームは、bot のフォルダの設定 (`linear-janitor.json`) に足す。
 
@@ -51,7 +52,7 @@ dependencies:
 1. Orca のスキル: `orca skills install --skill orca-cli --skill orchestration --skill orca-linear`
 2. リポジトリの base ref を `origin/develop` にする: `orca repo set-base-ref`
 3. ブランチ名の接頭辞 (Settings → Git) は `agent` に**しない**。人が Orca で作る worktree のブランチも `agent/` になり、push すると自動でマージされてしまう。ワーカーは spec のブランチ名に `git switch -c` で切り替える。
-4. setup のスクリプトを `pnpm install && apm install --frozen` にする (プロジェクトの設定)。
+4. setup のスクリプトを `<依存のインストール> && apm install --frozen` にする (プロジェクトの設定)。例: `pnpm install && apm install --frozen`。
 5. Linear をつなぐ: Orca の Settings › Integrations に Linear の API キーを入れる (または `orca linear connect`)。定期実行の precheck が `orca linear` を使う。
 6. 定期実行 (Scout・Reporter) は `docs/automations.md`。
 

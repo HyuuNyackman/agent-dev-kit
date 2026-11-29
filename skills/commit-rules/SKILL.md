@@ -74,7 +74,7 @@ Examples:
 
 ## Before committing
 
-- Run `pnpm lint`, `pnpm typecheck` and `pnpm test`. Fix failures first. Run `pnpm format:check`, and if it fails, format only the files you changed (`pnpm exec prettier --write <files>`).
+- Run the check commands listed in `AGENTS.md` (lint, type check, tests). Fix failures first. If a format check fails, format only the files you changed.
 - Review `git status` and `git diff --staged`. Stage files by name, not with `git add -A`.
 
 ## Safety

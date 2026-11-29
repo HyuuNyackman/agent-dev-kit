@@ -28,10 +28,10 @@ WSL に Linux 版を入れ (Flatpak + WSLg)、vault も WSL に置く構成も�
 obsidian-vault/
 ├─ Inbox/  Ideas/  Articles/  Templates/
 └─ Dev/
-   └─ x-clone/
+   └─ my-project/
       ├─ Projects/<Project 名>/<Project 名>.md   Project のノート
-      │                       /XCL-140.md         Issue のノート
-      └─ No Project/<年>/XCL-150.md               Project に入っていない Issue
+      │                       /ABC-140.md         Issue のノート
+      └─ No Project/<年>/ABC-150.md               Project に入っていない Issue
 ```
 
 ## 2. private の git で同期する
@@ -58,7 +58,7 @@ ops の bot のフォルダの `linear-janitor.json` に、vault の場所と書
 {
   "vault": "/mnt/c/Users/<you>/obsidian-vault",
   "maxIssues": 200,
-  "teams": { "XCL": { "archiveDir": "Dev/x-clone" } }
+  "teams": { "ABC": { "archiveDir": "Dev/my-project" } }
 }
 ```
 
@@ -66,9 +66,9 @@ ops の bot のフォルダの `linear-janitor.json` に、vault の場所と書
 
 ## 4. ノートの形
 
-- **Issue のノート** (`XCL-140.md`): frontmatter に `type: linear-issue`、タイトル、Project・マイルストーン・親・子・関連・blocks をリンクで、状態・ラベル・担当・作成日・閉じた日・GitHub の Issue と PR のリンクを書く。本文は説明とコメント (古い順)。
+- **Issue のノート** (`ABC-140.md`): frontmatter に `type: linear-issue`、タイトル、Project・マイルストーン・親・子・関連・blocks をリンクで、状態・ラベル・担当・作成日・閉じた日・GitHub の Issue と PR のリンクを書く。本文は説明とコメント (古い順)。
 - **Project のノート**: Project の説明 (計画の一覧の「未作成」も含む) と、Issue をマイルストーンごとに並べた一覧 (サブ Issue は字下げ)。Project の Issue を消すたびに書き直す。
-- ファイル名は Issue の ID だけにする。タイトルが変わっても、後から書く Issue からのリンク (`[[XCL-140]]`) が切れない。タイトルでも探せるよう、`aliases` に入れる。
+- ファイル名は Issue の ID だけにする。タイトルが変わっても、後から書く Issue からのリンク (`[[ABC-140]]`) が切れない。タイトルでも探せるよう、`aliases` に入れる。
 - まだ消していない Issue へのリンクは「未作成」になり、その Issue を書いたときにつながる。
 - 画像は残さない (Linear の画像の URL は、Issue を消すと開けなくなる)。
 

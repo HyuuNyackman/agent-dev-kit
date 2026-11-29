@@ -1,6 +1,6 @@
 # ops の bot
 
-ワークスペース全体の運用の仕事を受け持つ Orca の bot。リポジトリごとではなく、Linear のワークスペースに 1 つ置く。今は linear-janitor だけ。Scout・Reporter・CI の失敗の受け取り (XCL-124・XCL-125) も、ここに足していく。
+ワークスペース全体の運用の仕事を受け持つ Orca の bot。リポジトリごとではなく、Linear のワークスペースに 1 つ置く。今は linear-janitor だけ。Scout・Reporter・CI の失敗の受け取りも、ここに足していく。
 
 ## bot を作る
 
@@ -41,7 +41,7 @@ chmod 600 ~/.config/agent-dev-kit/linear-api-key
 |---|---|
 | `vault` | Obsidian の vault の場所 (WSL なら `/mnt/c/Users/<you>/obsidian-vault`)。ないと消さない |
 | `maxIssues` | Linear に置く Issue の上限。`count` が空きを出し、Manager は空きの分だけ Issue を作る |
-| `teams.<キー>.archiveDir` | vault の中の書き出し先 (例: `Dev/x-clone`)。既定は `Linear/<キー>` |
+| `teams.<キー>.archiveDir` | vault の中の書き出し先 (例: `Dev/my-project`)。既定は `Linear/<キー>` |
 | `teams.<キー>.noProjectDays` | Project なしの Issue を、閉じてから何日で消すか (既定 7) |
 | `teams.<キー>.deleteCanceled` | Canceled の Issue も消すか (既定 true) |
 | `teams.<キー>.keepProjects` / `keepLabel` | 消さない Project の名前 / ラベル (既定 `keep`) |
@@ -52,7 +52,7 @@ chmod 600 ~/.config/agent-dev-kit/linear-api-key
 
 ```bash
 node "$B/kit/ops/linear-janitor/janitor.mjs" check --config "$B/linear-janitor.json"              # 候補の一覧 (何も変えない)
-node "$B/kit/ops/linear-janitor/janitor.mjs" delete --config "$B/linear-janitor.json" --ids XCL-1 # 消す一覧 (確認だけ)
+node "$B/kit/ops/linear-janitor/janitor.mjs" delete --config "$B/linear-janitor.json" --ids ABC-1 # 消す一覧 (確認だけ)
 node "$B/kit/ops/linear-janitor/janitor.mjs" count --config "$B/linear-janitor.json"              # Issue の数と、上限までの空き
 ```
 

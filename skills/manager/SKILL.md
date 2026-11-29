@@ -49,7 +49,7 @@ node "$B/kit/ops/linear-janitor/janitor.mjs" count --config "$B/linear-janitor.j
 
 - 各 Issue: 目的 / 受け入れ条件 / **テストケース** / 触る範囲 / 依存 (blocked by) / 優先度 / ラベル
 - テストケースは、ここで受け入れ条件から書く (実装を見る前のテスト設計)。正常系・異常系・権限 (本人・他人・未ログイン) を含める。
-- ラベル: `local-db` (ローカルの Supabase を使う)、`human:decision` (人の判断待ち)、`human:task` (人の作業が要る)
+- ラベル: `local-db` (ローカルの DB など、同時に 1 つしか動かせないものを使う)、`human:decision` (人の判断待ち)、`human:task` (人の作業が要る)
 - 新しいリポジトリでは、最初の Issue を「プロジェクト初期化」(`AGENTS.md`、scripts、テスト基盤、CI、ブランチ保護) にする。
 
 **計画の要約を人に見せる** (作った Issue と `未作成:` の数、空き)。人が Project を In Progress にしたら、`未作成:` の項目も含めて、一覧の全体の承認。外したい Issue には、人が `human:*` を付けるか、別の Project に移す。
@@ -99,7 +99,7 @@ In Progress の Project に、**承認された一覧にない** Issue を足す
 | `PR_NUMBER` | レビューの対象の PR |
 | `DESIGN_DOC` | 設計メモのパス (なければ「なし」) |
 | `ALLOWED_PATHS` | 触ってよい範囲 |
-| `DB_NOTE` | `local-db` なら「ローカルの Supabase を使う。Manager が 1 つずつ動かしている」、違えば「DB は使わない」 |
+| `DB_NOTE` | `local-db` なら「ローカルの DB を使う。Manager が 1 つずつ動かしている」、違えば「DB は使わない」 |
 | `CHECK_COMMANDS` | `AGENTS.md` の確認のコマンド |
 | `PROJECT` / `REQUIREMENTS` | Project 名 / 承認済みの要件 |
 
