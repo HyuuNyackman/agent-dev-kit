@@ -12,6 +12,7 @@ dependencies:
     - HyuuNyackman/agent-dev-kit/skills/manager
     - HyuuNyackman/agent-dev-kit/skills/commit-rules # リポジトリ独自の版がなければ
     - HyuuNyackman/agent-dev-kit/skills/pr-rules # 同上
+    - HyuuNyackman/agent-dev-kit/skills/branch-protection # §5 のブランチ保護の適用
 ```
 
 `.claude/skills/` は `apm install` で戻すものなので、`.gitignore` に入れる。
@@ -33,13 +34,23 @@ dependencies:
 - 再利用ワークフローを呼ぶ。自動マージは `.github/workflows/auto-merge.yml` から `agent-auto-merge.yml` を、レビューは CI の入口から `agent-claude-review.yml` を呼ぶ (書き方は各ファイルの先頭のコメント)。レビューには、Secrets の `CLAUDE_CODE_OAUTH_TOKEN` が要る。agent-dev-kit が public なら、どのリポジトリからも呼べる。private にしている場合は、呼べるのは同じ持ち主の private のリポジトリだけで、agent-dev-kit の Settings → Actions → General → Access で、持ち主のリポジトリからのアクセスを許す。
 - 呼ぶときは、タグ (`@v1`) ではなく、完全なコミット SHA で固定する (例: `agent-auto-merge.yml@<SHA> # v1.x.y`)。タグは後から動かせるため。Dependabot (`package-ecosystem: github-actions`) で、SHA の更新の PR を作らせる。この PR は、`.github/` の下の YAML の `uses:` の行だけを変えるなら、`agent-claude-review.yml` が Claude を走らせずに成功にする。ほかのファイルや行も変える Dependabot の PR は失敗になるので、人が見てマージする。
 - 必須チェックにするもの: lint・型・テスト、(DB があれば) DB のテスト、AI のレビュー (`<呼ぶ側のジョブ名> / claude-review`)。
-- リポジトリの設定で「Allow auto-merge」を有効にする。
+- リポジトリの設定で「Allow auto-merge」を有効にする (§5 のスキルが設定する)。
 
 ## 5. GitHub のブランチ保護 (AI にマージさせないための本体)
 
 - `develop`: PR 必須、必須チェック、force push と削除の禁止。承認の人数は 0 (一人の運用で、自分の PR は承認できないため)。
-- `main`: 上に加えて、管理者にも必須チェックを強制する。`develop → main` の PR は人がマージする。
+- `main`: 上に加えて、管理者にも必須チェックを強制する (`develop` では、管理者は迂回できる)。`develop → main` の PR は人がマージする。
 - `agent/*`・`feature/*` は保護しない。
+- リポジトリの設定で、自動マージを許可し、マージの後にブランチを消す。
+
+適用は、スキルの `branch-protection` で行う ([`skills/branch-protection/SKILL.md`](../skills/branch-protection/SKILL.md))。`apm.yml` に `HyuuNyackman/agent-dev-kit/skills/branch-protection` を足して `apm install` し、必須チェックの名前を `.github/branch-protection.json` (例: `templates/.github/branch-protection.json`) に書いて、リポジトリの管理者が手元で実行する。CI からは実行しない。
+
+```sh
+bash .claude/skills/branch-protection/scripts/apply.sh --dry-run .github/branch-protection.json  # 送る JSON を確かめる
+bash .claude/skills/branch-protection/scripts/apply.sh .github/branch-protection.json
+```
+
+必須チェックを足す・名前を変えるときは、設定ファイルを直して、再実行する。何度実行しても同じ結果になる。
 
 ## 6. Linear の設定
 
