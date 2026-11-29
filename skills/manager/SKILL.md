@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 1. 最初に `AGENTS.md` を読む。Linear のチーム、確認のコマンドは、その「Orca での運用」の表から取る。表がなければ、人に確認する。
 2. Orca のコマンドの前に `orca skills get orchestration` を読む (実行ファイルは `ORCA_CLI_COMMAND`)。書式・待ち方・失敗の扱いは、そのガイドに従う。
-3. 設計・実装・テスト・レビューは、**Orca のワーカー**に任せる。自分のサブエージェントで代用しない。同時に動かすのは 3 つまで。
+3. 設計・実装・テスト・レビューは、**Orca のワーカー**に任せる。自分のサブエージェントで代用しない。同時に動かすのは 3 つまで。ワーカーは、役割ごとのエージェントとモデルで起動する (「ワーカーのエージェントとモデル」)。
 4. 状態の正本は **Linear**。Orca の Run やタスクは、復旧できる一時的な情報。Issue の状態は Linear の GitHub 連携が動かす (コミットか PR で In Progress、マージで Done)。Manager は Issue の状態を変えない。
 5. **作業のまとまりは Linear の Project。承認は Project の状態で表す。** Planned は Manager の提案、**In Progress は人の承認**。Project の状態を変えるのは人だけ。
 6. **起動してよい Issue**: In Progress の Project にあり、まだ着手していない (Backlog か Todo) もので、`human:decision`・`human:task` が付いていないもの。
@@ -48,7 +48,8 @@ disable-model-invocation: true
 
    ```text
    orca orchestration worker-start --environment local --spec-file <spec> \
-     --worktree new-child --name <project>-research --base-branch origin/develop --agent claude
+     --worktree new-child --name <project>-research --base-branch origin/develop \
+     --agent <Researcher のエージェント> --model <Researcher のモデル>
    ```
 
 3. 報告を受けたら、メモのパス・結論・要約・確かめられなかったことを、設計担当の spec の `REQUIREMENTS` に足して渡す。人の判断が要る点は、ゲート B で人に見せる。vault がなくて書けなかったときは、そのことも人に伝える。
@@ -92,8 +93,11 @@ node "$B/kit/ops/linear-janitor/janitor.mjs" count --config "$B/linear-janitor.j
 
 ```text
 orca orchestration worker-start --environment local --task <task_id> \
-  --worktree new-child --name <key>-<slug> --base-branch origin/develop --agent claude
+  --worktree new-child --name <key>-<slug> --base-branch origin/develop \
+  --agent <Developer のエージェント> --model <Developer のモデル>
 ```
+
+設計担当・Reviewer・Tester も、同じ形で、その役割のエージェントとモデルを渡す。
 
 - `local-db` のタスクは、同時に 1 つだけ動かす。
 - 途中で人の判断が要るタスクは、起動の前に `gate-create` で止め、返事を受けて `gate-resolve` する。
@@ -103,7 +107,7 @@ orca orchestration worker-start --environment local --task <task_id> \
 起こされるたびに `task-list --ready` を確かめ、依存が解けたタスクを起動する (自動では起動しない)。
 
 - **Developer**: ワーカーが CI を待って直している。通っていれば自動でマージされるので、何もしない。3 回で直らなければ、`human:task` か `human:decision` を付けて人に伝える。
-- **追加のレビュー (任意)**: 課金・認証・RLS・migration の Issue は、Reviewer (`templates/reviewer.md`) を別のエージェント (例: `--agent codex`) で起動してもよい。重大な指摘は `send --to dispatch:<Developer の id>` で直させる (3 往復まで)。
+- **追加のレビュー (任意)**: 課金・認証・RLS・migration の Issue は、Reviewer (`templates/reviewer.md`) を、Reviewer のエージェントとモデルで起動してもよい。重大な指摘は `send --to dispatch:<Developer の id>` で直させる (3 往復まで)。
 - **追加のテスト (任意)**: リスクの高い Issue は、マージ後に Tester (`templates/tester.md`、ブランチ `agent/<key>-test`) を起動する。
 - ワーカーが報告した技術負債は、`AGENTS.md` の手順で Issue にする。今の Project に入れるなら、下の「承認の後に Issue を足すとき」に従う。
 - 報告を受け取ったワーカーは `worker-release` で片付ける (新しい worktree のワーカーは開いたまま残るため)。
@@ -111,6 +115,34 @@ orca orchestration worker-start --environment local --task <task_id> \
 ### 6. Project の Issue がすべて終わったとき
 
 `未作成:` が残っていないことを確かめてから、人に報告する: 終わった Issue と PR、`human:decision` と `human:task` の一覧、Project の「完了の条件」を満たしたか。報告は Project update にも残す。人に頼まれたら `develop → main` の PR を作る。マージと、Project を Completed にするのは人が行う。
+
+## ワーカーのエージェントとモデル
+
+調査や設計のように考える量の多い役割には強いモデルを、決まった手順の役割には軽いモデルを使う。既定値は次のとおり。
+
+| 役割 | spec | エージェント | モデル |
+|---|---|---|---|
+| Researcher (調査担当) | `templates/researcher.md` | `claude` | `claude-opus-5-5` |
+| Designer (設計担当) | `templates/designer.md` | `claude` | `claude-opus-5-5` |
+| Developer | `templates/developer.md` | `claude` | `claude-sonnet-5-5` |
+| Reviewer | `templates/reviewer.md` | `claude` | `claude-opus-5-5` |
+| Tester | `templates/tester.md` | `claude` | `claude-sonnet-5-5` |
+
+ID は provider の model id をそのまま書く (`opus` のような別名は、Orca を通して通る保証がない)。
+
+- 使う側のリポジトリは、`AGENTS.md` の「Orca での運用」の表に `ワーカー: <役割>` の行を足して上書きする (書き方は `templates/AGENTS.section.md`)。値は `` `<エージェント>` / `<モデル>` ``。**行のない役割は、上の既定値を使う。** 上書きは役割ごとで、ほかの役割には影響しない。
+- 起動するときは、その値を `worker-start --agent <エージェント> --model <モデル>` に渡す。orchestration のガイドの「`--model` は人が指定したときだけ」は、この表と `AGENTS.md` の値を人の指定として扱う。
+- モデルが `-` のときは `--model` を付けない (エージェント自身の設定のモデルで動く)。
+- `--effort <level>` も付けたいときは、`AGENTS.md` の値に続けて書く (例: `` `claude` / `claude-opus-5-5` / `high` ``)。`--effort` は `--model` と一緒にしか渡せない。
+- `--model` を使えるかは、Orca の版とエージェントで違う。起動の前に `worker-start --help` で確かめる。`--model` がない、またはそのエージェントがモデルの指定に対応していない (help の Notes に「launch with the model from their own config」とあるもの) ときは、`--model` を付けずに起動し、エージェント自身の設定のモデルで動いたことを人に伝える。そのモデルを変えたいときは、エージェントの設定 (Claude なら `~/.claude/settings.json` の `model`) で変える。
+
+例: `AGENTS.md` の表に、役割の行が次の 1 行だけあるとき。
+
+```markdown
+| ワーカー: Researcher | `claude` / `claude-sonnet-5-5` |
+```
+
+Researcher は既定値の `claude-opus-5-5` ではなく `--agent claude --model claude-sonnet-5-5` で、ほかの役割は既定値で起動する (Developer なら `--agent claude --model claude-sonnet-5-5`、Reviewer なら `--agent claude --model claude-opus-5-5`)。役割の行が 1 つもなければ、すべての役割が既定値で起動する。
 
 ## 承認の後に Issue を足すとき
 

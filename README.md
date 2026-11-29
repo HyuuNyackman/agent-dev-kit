@@ -7,7 +7,7 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 
 | パス | 内容 | 配り方 |
 |---|---|---|
-| `skills/manager/` | Manager の手順 (`/manager`)、ワーカーの指示書 (`templates/`)、Project の説明のテンプレート (`templates/project.md`) | APM |
+| `skills/manager/` | Manager の手順 (`/manager`)、役割ごとのエージェントとモデルの既定値、ワーカーの指示書 (`templates/`)、Project の説明のテンプレート (`templates/project.md`) | APM |
 | `skills/commit-rules/`、`skills/pr-rules/` | コミット・ブランチ・PR の規約 (`agent/<key>-<slug>`) | APM |
 | `skills/branch-protection/` | `develop`・`main` のブランチ保護と自動マージの設定を適用するスクリプト (`scripts/apply.sh`)。管理者が手元で実行する。必須チェックは利用側の `.github/branch-protection.json` から読む | APM |
 | `.github/workflows/agent-auto-merge.yml` | エージェントの PR に自動マージを設定する再利用ワークフロー | `uses: ...@<SHA>` |
@@ -44,7 +44,7 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 | 調査担当 | ワーカー (任意、読むだけ) | 外部サービスの仕様・ライブラリの選定などを出典つきで調べ、Obsidian の vault にメモを残す | — |
 | 設計担当 | ワーカー (書くのは設計メモと ADR だけ) | 技術選定、データ設計、API、リスク | B |
 | Developer | ワーカー | テストケースからテスト、実装、PR、CI を待って直す | — |
-| Reviewer | CI の Claude (必須) + ワーカー (任意、別のエージェント) | 仕様・セキュリティ・保守性の指摘 | — |
+| Reviewer | CI の Claude (必須) + ワーカー (任意) | 仕様・セキュリティ・保守性の指摘 | — |
 | Tester | ワーカー (任意) | 独立の立場でテストを足す、不具合の報告 | — |
 | Scout | 定期実行 | 止まった Issue、CI の失敗の取りこぼしを報告 | — |
 | Reporter | 定期実行 (週次) | 進捗・残課題・次の Project の案 | 次の計画 |

@@ -12,6 +12,16 @@
 | 確認のコマンド | `<lint>`、`<型の検査>`、`<テスト>`。DB を変えたら `<DB のテスト>` |
 | マージ | `develop` へは、必須チェックが通ると自動。`develop → main` は人が見る |
 
+<!--
+ワーカーのエージェントとモデルを役割ごとに変えるときは、上の表に `ワーカー: <役割>` の行を足す。
+役割は Researcher・Designer・Developer・Reviewer・Tester。値は `<エージェント>` / `<モデル>` (続けて / `<effort>` も書ける)。モデルは provider の model id をそのまま書く (別名は使わない)。
+モデルを `-` にすると、エージェント自身の設定のモデルで動く。行のない役割は、manager スキルの既定値を使う。例:
+
+| ワーカー: Researcher | `claude` / `claude-sonnet-5-5` |
+| ワーカー: Tester | `claude` / `claude-haiku-5-5` |
+| ワーカー: Reviewer | `codex` / `-` |
+-->
+
 - エージェントは PR をマージしない。
 - ワーカーは `AGENTS.md`、`CLAUDE.md`、`.claude/`、`.apm/`、`.github/workflows/` を変えない。変更が要るときは、Manager に `ask` で伝える。
 - ローカルの DB など、同時に1つしか動かせないものを使うタスク (Linear ラベル `local-db`) は、Manager が1つずつ動かす。ワーカーは自分で起動・停止しない。
