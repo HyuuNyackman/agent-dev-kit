@@ -9,15 +9,17 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 |---|---|---|
 | `skills/manager/` | Manager の手順 (`/manager`)、ワーカーの指示書 (`templates/`)、Project の説明のテンプレート (`templates/project.md`) | APM |
 | `skills/commit-rules/`、`skills/pr-rules/` | コミット・ブランチ・PR の規約 (`agent/<key>-<slug>`) | APM |
+| `skills/branch-protection/` | `develop`・`main` のブランチ保護と自動マージの設定を適用するスクリプト (`scripts/apply.sh`)。管理者が手元で実行する。必須チェックは利用側の `.github/branch-protection.json` から読む | APM |
 | `.github/workflows/agent-auto-merge.yml` | エージェントの PR に自動マージを設定する再利用ワークフロー | `uses: ...@<SHA>` |
-| `.github/workflows/agent-claude-review.yml` | Claude で PR をレビューし、結果を必須チェックにする再利用ワークフロー (手順は `skills/ci-code-review/`、判定は `scripts/ci/review-state.mjs`) | `uses: ...@<SHA>` |
+| `.github/workflows/agent-claude-review.yml` | Claude で PR をレビューし、結果を必須チェックにする再利用ワークフロー (手順は `skills/ci-code-review/`、判定は `scripts/ci/review-state.mjs`)。Dependabot の PR は、アクションの参照 (`uses:`) の更新だけなら、レビューせずに成功にする (`scripts/ci/dependabot-actions-only.mjs`) | `uses: ...@<SHA>` |
 | `.github/workflows/agent-release-summary.yml` | リリースの PR (`develop → main`) の本文に、確認事項の要約 (含まれる Issue、マイグレーション、認証・依存・CI の変更) を書く再利用ワークフロー (要約は `scripts/ci/release-summary.mjs`、設定の例は `templates/.github/release-summary.json`) | `uses: ...@<SHA>` |
 | `actions/changed/` | 指定したパスに変更があるかを返すアクション (変更がないときに重いジョブを飛ばす) | `uses: ...@<SHA>` |
 | `templates/AGENTS.section.md` | `AGENTS.md` に貼る運用の節 | コピー |
+| `templates/.github/branch-protection.json` | ブランチ保護の必須チェックの設定の例 | コピー |
 | `templates/.claude/settings.json` | 危険なコマンドの deny | コピー |
-| `ops/` | ワークスペースに 1 つ置く Orca の ops の bot と、その道具 (linear-janitor: 閉じた Issue を Obsidian に残して消す。Issue の数を数える) | — |
+| `ops/` | ワークスペースに 1 つ置く Orca の ops の bot と、その道具 (linear-janitor: 閉じた Issue を Obsidian に残して消す。Issue の数を数える。manager-precheck: Manager を定期で起こすかを決める) | — |
 | `docs/SETUP.md` | 導入の手順 | — |
-| `docs/automations.md` | Scout・Reporter の定期実行 | — |
+| `docs/automations.md` | Manager の起動・Scout・Reporter の定期実行 | — |
 | `docs/obsidian.md` | 消した Issue を残す Obsidian の vault (git で同期) | — |
 
 ## 流れ

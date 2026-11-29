@@ -113,7 +113,7 @@ export function parseArgs(argv) {
   return args;
 }
 
-async function gql(apiKey, query, variables) {
+export async function gql(apiKey, query, variables) {
   const res = await fetch(ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: apiKey },
