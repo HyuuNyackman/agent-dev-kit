@@ -85,6 +85,24 @@ dependencies:
 - `main`: 上に加えて、管理者にも必須チェックを強制する (`develop` では、管理者は迂回できる)。`develop → main` の PR は人がマージする。
 - `agent/*`・`feature/*` は保護しない。
 - リポジトリの設定で、自動マージを許可し、マージの後にブランチを消す。消したくないときは、設定ファイルで `"delete_branch_on_merge": false` にする (例: CI が後片付けを済ませてから、自分でブランチを消す)。
+- 後片付けの後でブランチを消すには、アクションの `actions/delete-merged-branch` を、後片付けのステップの後に置く。後片付けに失敗すればこのステップまで進まず、ブランチが残るので気づける。消すのはマージした PR の head のブランチだけで、マージせずに閉じた PR、守るブランチ (入力の `protected-branches`、既定 `develop main`)、fork の PR のブランチは消さない。もう消えていれば成功にし、ほかのエラー (権限がないなど) で失敗する。呼ぶジョブには `contents: write` が要る。checkout は要らない。
+
+  ```yaml
+  # .github/workflows/cleanup.yml
+  on:
+    pull_request:
+      types: [closed]
+  jobs:
+    cleanup:
+      runs-on: ubuntu-latest
+      permissions:
+        contents: write
+      steps:
+        # - (Preview の削除などの後片付け)
+        - uses: HyuuNyackman/agent-dev-kit/actions/delete-merged-branch@<コミット SHA> # v1.x.y
+          with:
+            protected-branches: develop main # 省略すると develop main
+  ```
 
 適用は、スキルの `branch-protection` で行う ([`skills/branch-protection/SKILL.md`](../skills/branch-protection/SKILL.md))。`apm.yml` に `HyuuNyackman/agent-dev-kit/skills/branch-protection` を足して `apm install` し、必須チェックの名前を `.github/branch-protection.json` (例: `templates/.github/branch-protection.json`) に書いて、リポジトリの管理者が手元で実行する。CI からは実行しない。
 
