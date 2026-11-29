@@ -1,0 +1,291 @@
+name: Stack Cloudflare Workers
+
+# 再利用ワークフロー。静的な SPA を Cloudflare Workers に出す (stacks/cloudflare-workers/README.md)。
+#   preview: PR の作成・更新で Preview を公開し、URL を PR にコメントする。
+#   cleanup: PR を閉じたら Preview を消し (3 回まで)、マージした PR のブランチを消す (actions/delete-merged-branch)。
+#   deploy:  本番のブランチへの push と、手動の実行 (workflow_dispatch) で本番に出す。
+# fork からの PR には Secrets が渡らないので、preview と cleanup の対象にしない。
+# 判定 (scripts/ci/cloudflare-workers.mjs) とブランチの削除のアクションは、呼ばれたこのリポジトリの同じコミットから取る。
+#
+# 呼び出し側の例 (ci.yml の jobs の 1 つ。on に pull_request の closed、本番のブランチへの push、workflow_dispatch を入れる):
+#
+#   cloudflare:
+#     # タグは動かせるので、完全なコミット SHA で固定する (docs/SETUP.md の 4)。
+#     uses: HyuuNyackman/agent-dev-kit/.github/workflows/stack-cloudflare-workers.yml@<コミット SHA> # v1.x.y
+#     with:
+#       install-command: pnpm install --frozen-lockfile
+#       build-command: pnpm build:web
+#       build-env: |
+#         { "PUBLIC_API_URL": ${{ toJSON(vars.PUBLIC_API_URL) }} }
+#     secrets:
+#       cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+#       cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+#     permissions:
+#       contents: write # cleanup が、マージした PR のブランチを消すため
+#       pull-requests: write # preview が、URL をコメントするため
+
+on:
+  workflow_call:
+    inputs:
+      install-command:
+        description: 依存を入れるコマンド (例 `pnpm install --frozen-lockfile`)。cleanup でも wrangler を使うために実行する
+        type: string
+        required: true
+      build-command:
+        description: ビルドのコマンド (例 `pnpm build:web`)。wrangler の設定の assets.directory に出力する
+        type: string
+        required: true
+      build-env:
+        description: >-
+          ビルドに渡す環境変数の JSON のオブジェクト (例 `{"PUBLIC_API_URL":"https://..."}`)。公開してよい値だけ。Secrets は入れない
+        type: string
+        required: false
+        default: '{}'
+      package-manager:
+        description: パッケージマネージャー (`pnpm` か `npm`)。pnpm なら pnpm/action-setup で入れる。setup-node のキャッシュにも使う
+        type: string
+        required: false
+        default: pnpm
+      node-version-file:
+        description: Node.js の版を書いたファイル
+        type: string
+        required: false
+        default: .node-version
+      wrangler-command:
+        description: wrangler を呼ぶコマンド
+        type: string
+        required: false
+        default: pnpm exec wrangler
+      preview-name-prefix:
+        description: Preview の名前の接頭辞。名前は `<接頭辞><PR の番号>`
+        type: string
+        required: false
+        default: pr-
+      base-branches:
+        description: Preview を出す PR の base のブランチ (空白区切り)
+        type: string
+        required: false
+        default: develop main
+      production-branch:
+        description: 本番に出すブランチ
+        type: string
+        required: false
+        default: main
+      protected-branches:
+        description: マージしても消さないブランチ (空白区切り。actions/delete-merged-branch に渡す)
+        type: string
+        required: false
+        default: develop main
+    secrets:
+      cloudflare_api_token:
+        description: Cloudflare の API トークン (Workers Scripts の編集)
+        required: true
+      cloudflare_account_id:
+        description: Cloudflare のアカウント ID
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      contains(format(' {0} ', inputs.base-branches), format(' {0} ', github.base_ref)) &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: cloudflare-preview-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      PREVIEW_NAME: ${{ inputs.preview-name-prefix }}${{ github.event.pull_request.number }}
+      WRANGLER: ${{ inputs.wrangler-command }}
+    steps:
+      - name: Load kit scripts
+        env:
+          KIT_REPO: ${{ job.workflow_repository }}
+          KIT_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [ -z "$KIT_REPO" ] || [ -z "$KIT_SHA" ]; then
+            echo "::error::job.workflow_repository か job.workflow_sha が取れません。" && exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/kit"
+          gh api -H 'Accept: application/vnd.github.raw' "repos/$KIT_REPO/contents/scripts/ci/cloudflare-workers.mjs?ref=$KIT_SHA" \
+            > "$RUNNER_TEMP/kit/cloudflare-workers.mjs"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: inputs.package-manager == 'pnpm'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          cache: ${{ inputs.package-manager }}
+      - name: Install dependencies
+        run: ${{ inputs.install-command }}
+      - name: Set build env
+        env:
+          BUILD_ENV: ${{ inputs.build-env }}
+        run: node "$RUNNER_TEMP/kit/cloudflare-workers.mjs" build-env
+      - name: Build
+        run: ${{ inputs.build-command }}
+      # 実行中に PR が閉じると、cleanup の後に Preview を作って残してしまう。公開の直前に確かめる。
+      - name: Check the PR is still open
+        id: state
+        run: |
+          state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          echo "PR の状態: $state"
+          echo "open=$([ "$state" = OPEN ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Deploy preview
+        id: preview
+        if: steps.state.outputs.open == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.cloudflare_api_token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.cloudflare_account_id }}
+        run: |
+          set -o pipefail
+          read -ra wrangler <<< "$WRANGLER"
+          "${wrangler[@]}" preview --name "$PREVIEW_NAME" --json | tee "$RUNNER_TEMP/preview.json"
+          url=$(node "$RUNNER_TEMP/kit/cloudflare-workers.mjs" preview-url < "$RUNNER_TEMP/preview.json")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Comment preview URL
+        if: steps.state.outputs.open == 'true'
+        env:
+          URL: ${{ steps.preview.outputs.url }}
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body "Preview: $URL"
+
+  cleanup:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      contains(format(' {0} ', inputs.base-branches), format(' {0} ', github.base_ref)) &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # マージした PR の head のブランチを消すため
+    concurrency:
+      group: cloudflare-preview-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    env:
+      PREVIEW_NAME: ${{ inputs.preview-name-prefix }}${{ github.event.pull_request.number }}
+      WRANGLER: ${{ inputs.wrangler-command }}
+    steps:
+      - name: Load kit scripts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT_REPO: ${{ job.workflow_repository }}
+          KIT_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [ -z "$KIT_REPO" ] || [ -z "$KIT_SHA" ]; then
+            echo "::error::job.workflow_repository か job.workflow_sha が取れません。" && exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/kit"
+          gh api -H 'Accept: application/vnd.github.raw' "repos/$KIT_REPO/contents/scripts/ci/cloudflare-workers.mjs?ref=$KIT_SHA" \
+            > "$RUNNER_TEMP/kit/cloudflare-workers.mjs"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: inputs.package-manager == 'pnpm'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          cache: ${{ inputs.package-manager }}
+      - name: Install dependencies
+        run: ${{ inputs.install-command }}
+      # Preview がないとき (code: 10025) は成功にする。一時的な失敗に備えて 3 回まで試す。
+      - name: Delete preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.cloudflare_api_token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.cloudflare_account_id }}
+        run: |
+          read -ra wrangler <<< "$WRANGLER"
+          for i in 1 2 3; do
+            if out=$("${wrangler[@]}" preview delete --name "$PREVIEW_NAME" --skip-confirmation 2>&1); then
+              echo "$out"; exit 0
+            fi
+            echo "$out"
+            if node "$RUNNER_TEMP/kit/cloudflare-workers.mjs" missing <<< "$out"; then
+              echo "Preview がないので、何もしない"; exit 0
+            fi
+            if [ "$i" -lt 3 ]; then sleep $((i * 10)); fi
+          done
+          exit 1
+      # Preview を消せたときだけ、マージした PR のブランチを消す。消せなければブランチが残るので、気づける。
+      # アクションは、このワークフローと同じコミットのものを使う (uses: に式を書けないので、checkout して ./ で呼ぶ)。
+      - name: Checkout kit
+        if: github.event.pull_request.merged
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .agent-dev-kit
+          persist-credentials: false
+          sparse-checkout: |
+            actions/delete-merged-branch
+            scripts/ci
+      - name: Delete merged branch
+        if: github.event.pull_request.merged
+        uses: ./.agent-dev-kit/actions/delete-merged-branch
+        with:
+          protected-branches: ${{ inputs.protected-branches }}
+
+  deploy:
+    if: >-
+      github.ref == format('refs/heads/{0}', inputs.production-branch) &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: cloudflare-deploy-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      WRANGLER: ${{ inputs.wrangler-command }}
+    steps:
+      - name: Load kit scripts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIT_REPO: ${{ job.workflow_repository }}
+          KIT_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [ -z "$KIT_REPO" ] || [ -z "$KIT_SHA" ]; then
+            echo "::error::job.workflow_repository か job.workflow_sha が取れません。" && exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/kit"
+          gh api -H 'Accept: application/vnd.github.raw' "repos/$KIT_REPO/contents/scripts/ci/cloudflare-workers.mjs?ref=$KIT_SHA" \
+            > "$RUNNER_TEMP/kit/cloudflare-workers.mjs"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: inputs.package-manager == 'pnpm'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          cache: ${{ inputs.package-manager }}
+      - name: Install dependencies
+        run: ${{ inputs.install-command }}
+      - name: Set build env
+        env:
+          BUILD_ENV: ${{ inputs.build-env }}
+        run: node "$RUNNER_TEMP/kit/cloudflare-workers.mjs" build-env
+      - name: Build
+        run: ${{ inputs.build-command }}
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.cloudflare_api_token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.cloudflare_account_id }}
+        run: |
+          read -ra wrangler <<< "$WRANGLER"
+          "${wrangler[@]}" deploy
