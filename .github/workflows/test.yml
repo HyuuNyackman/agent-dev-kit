@@ -21,4 +21,4 @@ jobs:
       # actionlint 1.7.12 は、job.workflow_repository と job.workflow_sha をまだ知らない。
       - uses: docker://rhysd/actionlint:1.7.12
         with:
-          args: -ignore 'property "workflow_(repository|sha)" is not defined'
+          args: -ignore workflow_(repository|sha)
