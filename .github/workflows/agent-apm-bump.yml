@@ -1,0 +1,169 @@
+name: Agent APM Bump
+
+# 再利用ワークフロー。kit に新しいタグ (vX.Y.Z) が出たら、呼ぶ側の apm.yml の kit のスキル
+# (<kit>/skills/<name>#vX.Y.Z) の版を上げ、apm install で apm.lock.yaml を更新する PR を作る (Dependabot の APM 版)。
+# 書き換えは scripts/ci/apm-bump.mjs で、呼ばれたこのリポジトリの同じコミットから取る。
+# #main・#v1・版なしの書き方と、kit 以外の依存は変えない。変更がなければ何もしない。
+#
+# 呼び出し側の例 (.github/workflows/apm-bump.yml):
+#
+#   on:
+#     schedule:
+#       - cron: '0 0 * * 1' # 毎週月曜 09:00 (JST)
+#     workflow_dispatch:
+#   permissions:
+#     contents: write
+#     pull-requests: write
+#   jobs:
+#     apm-bump:
+#       # タグは動かせるので、完全なコミット SHA で固定する (docs/SETUP.md の 4)。
+#       uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-apm-bump.yml@<コミット SHA> # v1
+#       # 作った PR で CI を動かすなら、GITHUB_TOKEN ではなく PAT か GitHub App の token を渡す。
+#       # secrets:
+#       #   token: ${{ secrets.APM_BUMP_TOKEN }}
+#
+# 前提: GITHUB_TOKEN で PR を作るなら、Settings → Actions → General の
+# 「Allow GitHub Actions to create and approve pull requests」を有効にする。
+# GITHUB_TOKEN で作った PR と push では、pull_request の CI が動かない (GitHub の仕様)。
+
+on:
+  workflow_call:
+    inputs:
+      branch:
+        description: PR の head にするブランチ。毎回、base から作り直して force push する
+        type: string
+        default: apm-bump/agent-dev-kit
+      base-branch:
+        description: PR の向き先。空ならリポジトリの既定のブランチ
+        type: string
+        default: ''
+      apm-version:
+        description: 入れる APM の CLI の版 (microsoft/apm のリリースのタグ。latest で最新)
+        type: string
+        default: '0.37.0'
+    secrets:
+      token:
+        description: checkout・push・PR に使う token。なければ GITHUB_TOKEN
+        required: false
+
+jobs:
+  apm-bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: agent-apm-bump-${{ github.repository }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.token || github.token }}
+      REPO: ${{ github.repository }}
+      BRANCH: ${{ inputs.branch }}
+
+    steps:
+      # job の context は、job の env では使えない。後の手順のために GITHUB_ENV に置く。
+      - name: Resolve kit and base branch
+        id: base
+        env:
+          KIT_REPO: ${{ job.workflow_repository }}
+          KIT_SHA: ${{ job.workflow_sha }}
+          BASE_INPUT: ${{ inputs.base-branch }}
+        run: |
+          if [ -z "$KIT_REPO" ] || [ -z "$KIT_SHA" ]; then
+            echo "::error::job.workflow_repository か job.workflow_sha が取れません。" && exit 1
+          fi
+          { echo "KIT_REPO=$KIT_REPO"; echo "KIT_SHA=$KIT_SHA"; } >> "$GITHUB_ENV"
+          base="$BASE_INPUT"
+          if [ -z "$base" ]; then
+            base=$(gh api "repos/$REPO" --jq .default_branch)
+          fi
+          echo "branch=$base" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.base.outputs.branch }}
+          token: ${{ secrets.token || github.token }}
+
+      - name: Load bump script
+        run: |
+          mkdir -p "$RUNNER_TEMP/apm-bump"
+          gh api -H 'Accept: application/vnd.github.raw' \
+            "repos/$KIT_REPO/contents/scripts/ci/apm-bump.mjs?ref=$KIT_SHA" > "$RUNNER_TEMP/apm-bump/apm-bump.mjs"
+
+      # タグが取れないとき (ネットワーク、タグがない) は、apm.yml に触れずに失敗で終わる。
+      - name: Find latest kit tag
+        id: latest
+        run: |
+          set -o pipefail
+          tag=$(git ls-remote --tags --refs "https://github.com/$KIT_REPO.git" \
+            | node "$RUNNER_TEMP/apm-bump/apm-bump.mjs" latest)
+          echo "kit の最新のタグ: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Bump apm.yml
+        id: bump
+        env:
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          if [ ! -f apm.yml ]; then
+            echo "::error::apm.yml がありません。" && exit 1
+          fi
+          node "$RUNNER_TEMP/apm-bump/apm-bump.mjs" bump "$KIT_REPO" "$TAG" apm.yml | tee -a "$GITHUB_OUTPUT"
+
+      # APM の公式のアクションで、CLI だけを入れる (apm install は次の手順で行う)。
+      - name: Setup APM
+        if: steps.bump.outputs.changed == 'true'
+        uses: microsoft/apm-action@64544310be26812256300543071bfbaa8bc93aad # v1.12.0
+        with:
+          setup-only: 'true'
+          apm-version: ${{ inputs.apm-version }}
+
+      - name: Update lockfile
+        if: steps.bump.outputs.changed == 'true'
+        run: apm install
+
+      - name: Create or update PR
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          BASE: ${{ steps.base.outputs.branch }}
+          TAG: ${{ steps.latest.outputs.tag }}
+          SUMMARY: ${{ steps.bump.outputs.summary }}
+        run: |
+          files=(apm.yml)
+          [ -f apm.lock.yaml ] && files+=(apm.lock.yaml)
+          if git diff --quiet -- "${files[@]}"; then
+            echo "変更はありません。" && exit 0
+          fi
+
+          title="build: agent-dev-kit のスキルを $TAG に上げる"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "$BRANCH"
+          git add -- "${files[@]}"
+          git commit -m "$title"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+
+          body="$RUNNER_TEMP/apm-bump/body.md"
+          {
+            echo '## 概要'
+            echo
+            echo "kit ($KIT_REPO) の $TAG に合わせて、apm.yml のスキルの版を上げ、apm install で apm.lock.yaml を更新する。"
+            echo
+            echo '## 変更内容'
+            echo
+            echo "$SUMMARY"
+            echo
+            echo '## 補足'
+            echo
+            echo "このブランチ ($BRANCH) は、次の実行で $BASE から作り直される。手で足したコミットは消える。"
+          } > "$body"
+
+          number=$(gh pr list --repo "$REPO" --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --repo "$REPO" --title "$title" --body-file "$body"
+            echo "PR #$number を更新しました。"
+          else
+            gh pr create --repo "$REPO" --base "$BASE" --head "$BRANCH" --title "$title" --body-file "$body"
+          fi
