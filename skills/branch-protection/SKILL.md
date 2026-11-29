@@ -52,7 +52,7 @@ AI にマージさせないための本体 (`docs/SETUP.md` の §5) を、GitHu
 
 ## 実行
 
-`gh` と `jq` が要る。APM で入れたリポジトリでは、スクリプトは `.claude/skills/branch-protection/scripts/apply.sh` にある。
+`gh` と `node` が要る (`jq` は要らない。JSON の読み取りと組み立ては、同じフォルダの `apply.mjs` が node で行う)。APM で入れたリポジトリでは、スクリプトは `.claude/skills/branch-protection/scripts/apply.sh` にある。
 
 ```sh
 gh auth status   # 管理者の権限がある利用者か確かめる

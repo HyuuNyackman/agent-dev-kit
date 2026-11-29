@@ -1,4 +1,4 @@
-// skills/branch-protection/scripts/apply.sh のテスト。node --test scripts/ci/ で実行する。jq が要る。
+// skills/branch-protection/scripts/apply.sh のテスト。node --test scripts/ci/ で実行する。
 // APM で skills/ の下を丸ごと配るので、テストは利用側に配らないよう、ここに置く。
 // gh は、呼ばれた引数と標準入力を記録するだけの偽物に差し替える。
 import assert from 'node:assert/strict';
@@ -108,7 +108,7 @@ test('実行: dry-run と同じ JSON を gh api に渡す。2 回実行しても
   const expected = dry
     .map((q) => `ARGS:api -X ${q.method} ${q.path} --input -\nBODY:${JSON.stringify(q.body)}\n`)
     .join('');
-  // jq の出力の空白を除いて比べる
+  // JSON の空白を除いて比べる
   const normalize = (s) =>
     s.replace(/^BODY:(.*)$/gm, (_, body) => `BODY:${JSON.stringify(JSON.parse(body))}`);
   assert.equal(normalize(first.ghLog), expected);
