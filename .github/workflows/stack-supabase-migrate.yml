@@ -1,0 +1,119 @@
+name: Stack Supabase Migrate
+
+# 再利用ワークフロー。Supabase のマイグレーションを、変更があるときだけ本番に流す。
+# - dry-run: PR で、適用される予定のマイグレーションを表示する (DB は変えない)。
+#   fork からの PR には Secrets が渡らないので、同じリポジトリのブランチからの PR だけを対象にする。
+# - push: 本番のブランチへの push と、本番のブランチでの手動実行で、本番に適用する。
+# 変更の判定は、呼ばれたこのリポジトリの同じコミットの actions/changed で行う。
+# 呼び出し側の例と前提は stacks/supabase/README.md。
+
+on:
+  workflow_call:
+    inputs:
+      supabase-cli-version:
+        description: Supabase CLI の版 (例 3.3.0)。ローカルの CLI と DB テストと揃える
+        type: string
+        required: true
+      production-branch:
+        description: 本番に適用するブランチ
+        type: string
+        default: main
+      dry-run-base-branches:
+        description: dry-run する PR の向き先 (JSON の文字列の配列)
+        type: string
+        default: '["develop", "main"]'
+      migrations-path:
+        description: 変更を調べるマイグレーションのパス (空白区切り)
+        type: string
+        default: supabase/migrations
+      workdir:
+        description: supabase/ を置いたディレクトリ
+        type: string
+        default: .
+    secrets:
+      access_token:
+        description: Supabase のアクセストークン (SUPABASE_ACCESS_TOKEN)
+        required: true
+      db_password:
+        description: 本番の DB のパスワード (SUPABASE_DB_PASSWORD)
+        required: true
+      project_ref:
+        description: 本番のプロジェクトの ref
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      migrations: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # 呼ばれたこのリポジトリの同じコミットのアクションを使う。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .agent-dev-kit
+          persist-credentials: false
+      - id: diff
+        uses: ./.agent-dev-kit/actions/changed
+        with:
+          paths: ${{ inputs.migrations-path }}
+
+  dry-run:
+    needs: changes
+    if: |
+      needs.changes.outputs.migrations == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      contains(fromJSON(inputs.dry-run-base-branches), github.base_ref) &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ${{ inputs.workdir }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.access_token }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.db_password }}
+      SUPABASE_PROJECT_REF: ${{ secrets.project_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ inputs.supabase-cli-version }}
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - run: supabase db push --remote --dry-run
+
+  push:
+    needs: changes
+    if: |
+      needs.changes.outputs.migrations == 'true' &&
+      github.ref == format('refs/heads/{0}', inputs.production-branch) &&
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: supabase-migrate
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: ${{ inputs.workdir }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.access_token }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.db_password }}
+      SUPABASE_PROJECT_REF: ${{ secrets.project_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ inputs.supabase-cli-version }}
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - run: supabase db push --remote --yes
