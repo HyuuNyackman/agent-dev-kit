@@ -1,0 +1,79 @@
+name: Stack Supabase DB Test
+
+# 再利用ワークフロー。pgTAP (RLS・権限・トリガー) を、ローカルの Supabase (native runtime) で実行する。
+# 指定したパスに変更があるときだけ動く。本番ではなくローカルに繋いだことを、出力で確かめる。
+# 変更の判定と起動は、呼ばれたこのリポジトリの同じコミットの actions/changed と
+# stacks/supabase/actions/start-local で行う。呼び出し側の例と前提は stacks/supabase/README.md。
+
+on:
+  workflow_call:
+    inputs:
+      supabase-cli-version:
+        description: Supabase CLI の版 (例 3.3.0)。マイグレーションのワークフローと揃える
+        type: string
+        required: true
+      paths:
+        description: 変更を調べるパス (空白区切り)。この呼び出しを書いたワークフローのファイルも入れる
+        type: string
+        default: supabase
+      workdir:
+        description: supabase/ を置いたディレクトリ
+        type: string
+        default: .
+      exclude:
+        description: 起動しないサービス (カンマ区切り)
+        type: string
+        default: studio,functions,realtime,analytics,pooler,mail
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      db: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # 呼ばれたこのリポジトリの同じコミットのアクションを使う。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .agent-dev-kit
+          persist-credentials: false
+      - id: diff
+        uses: ./.agent-dev-kit/actions/changed
+        with:
+          paths: ${{ inputs.paths }}
+
+  db-test:
+    needs: changes
+    if: needs.changes.outputs.db == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .agent-dev-kit
+          persist-credentials: false
+      - uses: ./.agent-dev-kit/stacks/supabase/actions/start-local
+        with:
+          supabase-cli-version: ${{ inputs.supabase-cli-version }}
+          workdir: ${{ inputs.workdir }}
+          exclude: ${{ inputs.exclude }}
+      - name: Run pgTAP
+        shell: bash
+        working-directory: ${{ inputs.workdir }}
+        run: |
+          supabase test db 2>&1 | tee "$RUNNER_TEMP/db-test.log"
+          # 本番ではなく、ローカルに繋いだことを確かめる。
+          if ! grep -q 'Target: local stack' "$RUNNER_TEMP/db-test.log"; then
+            echo "::error::接続先がローカルの Supabase だと確かめられません。" && exit 1
+          fi
