@@ -1,0 +1,5 @@
+{
+  "required_checks": ["test / test", "ci / claude-review"],
+  "develop_branch": "develop",
+  "main_branch": "main"
+}
