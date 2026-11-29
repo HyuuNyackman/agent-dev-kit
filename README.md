@@ -14,9 +14,10 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 | `.github/workflows/agent-claude-review.yml` | Claude で PR をレビューし、結果を必須チェックにする再利用ワークフロー (手順は `skills/ci-code-review/`、判定は `scripts/ci/review-state.mjs`)。Dependabot の PR は、アクションの参照 (`uses:`) の更新だけなら、レビューせずに成功にする (`scripts/ci/dependabot-actions-only.mjs`) | `uses: ...@<SHA>` |
 | `.github/workflows/agent-apm-bump.yml` | kit の新しいタグに合わせて、`apm.yml` のスキルの版を上げ、`apm.lock.yaml` を更新する PR を作る再利用ワークフロー (Dependabot の APM 版。書き換えは `scripts/ci/apm-bump.mjs`) | `uses: ...@<SHA>` |
 | `.github/workflows/agent-release-summary.yml` | リリースの PR (`develop → main`) の本文に、確認事項の要約 (含まれる Issue、マイグレーション、認証・依存・CI の変更) を書く再利用ワークフロー (要約は `scripts/ci/release-summary.mjs`、設定の例は `templates/.github/release-summary.json`) | `uses: ...@<SHA>` |
+| `stacks/supabase/` | Supabase を使うリポジトリの部品: マイグレーション (`stack-supabase-migrate.yml`)・DB テスト (`stack-supabase-db-test.yml`) の再利用ワークフローと、ローカルの起動のアクション (`actions/start-local/`)。使い方は [`stacks/supabase/README.md`](stacks/supabase/README.md) | `uses: ...@<SHA>` |
+| `stacks/cloudflare-workers/` | 静的な SPA を Cloudflare Workers に出す技術ごとの部品。再利用ワークフローの `.github/workflows/stack-cloudflare-workers.yml` で、PR の Preview の公開と削除 (マージした PR のブランチも `actions/delete-merged-branch` で消す)、本番のブランチからのデプロイをする (判定は `scripts/ci/cloudflare-workers.mjs`)。前提と呼び出し側の例は [`stacks/cloudflare-workers/README.md`](stacks/cloudflare-workers/README.md) | `uses: ...@<SHA>` |
 | `actions/changed/` | 指定したパスに変更があるかを返すアクション (変更がないときに重いジョブを飛ばす) | `uses: ...@<SHA>` |
 | `actions/delete-merged-branch/` | マージした PR の head のブランチを消すアクション。後片付けの後に置き、`delete_branch_on_merge: false` と組にする (判定は `scripts/ci/delete-merged-branch.mjs`、呼ぶジョブに `contents: write` が要る) | `uses: ...@<SHA>` |
-| `stacks/cloudflare-workers/` | 静的な SPA を Cloudflare Workers に出す技術ごとの部品。再利用ワークフローの `.github/workflows/stack-cloudflare-workers.yml` で、PR の Preview の公開と削除 (マージした PR のブランチも `actions/delete-merged-branch` で消す)、本番のブランチからのデプロイをする (判定は `scripts/ci/cloudflare-workers.mjs`)。前提と呼び出し側の例は README | `uses: ...@<SHA>` |
 | `templates/AGENTS.section.md` | `AGENTS.md` に貼る運用の節 | コピー |
 | `templates/.github/branch-protection.json` | ブランチ保護の必須チェックの設定の例 | コピー |
 | `templates/.claude/settings.json` | 危険なコマンドの deny | コピー |

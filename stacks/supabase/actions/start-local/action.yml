@@ -1,0 +1,53 @@
+name: Start Supabase (local)
+description: >-
+  テスト用のローカルの Supabase を、Docker を使わない native runtime で起動する。
+  接続先の URL と publishable key を、指定した名前の環境変数で後続の step に渡す。
+  呼び出す前に actions/checkout が必要。
+
+inputs:
+  supabase-cli-version:
+    description: Supabase CLI の版 (例 3.3.0)。マイグレーションのワークフローと揃える
+    required: true
+  workdir:
+    description: supabase/ を置いたディレクトリ (リポジトリのルートからの相対パス)
+    default: .
+  exclude:
+    description: 起動しないサービス (カンマ区切り。supabase start の -x)
+    default: studio,functions,realtime,analytics,pooler,mail
+  url-env:
+    description: API の URL を入れる環境変数の名前
+    default: SUPABASE_URL
+  key-env:
+    description: publishable key を入れる環境変数の名前
+    default: SUPABASE_PUBLISHABLE_KEY
+
+runs:
+  using: composite
+  steps:
+    - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+      with:
+        version: ${{ inputs.supabase-cli-version }}
+    - name: Start (native runtime)
+      shell: bash
+      working-directory: ${{ inputs.workdir }}
+      env:
+        SUPABASE_EXPERIMENTAL_STACK: '1'
+        EXCLUDE: ${{ inputs.exclude }}
+        URL_ENV: ${{ inputs.url-env }}
+        KEY_ENV: ${{ inputs.key-env }}
+      run: |
+        for name in "$URL_ENV" "$KEY_ENV"; do
+          if ! [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            echo "::error::環境変数の名前が正しくありません: $name" && exit 1
+          fi
+        done
+        args=()
+        if [ -n "$EXCLUDE" ]; then args=(-x "$EXCLUDE"); fi
+        # 標準出力にキーが出るので捨てる。
+        supabase start --runtime native "${args[@]}" > /dev/null
+        {
+          echo "SUPABASE_EXPERIMENTAL_STACK=1"
+          echo "$URL_ENV=http://127.0.0.1:54321"
+          # native はキーを検証せず、status もキーを返さないので、形だけの値を渡す。
+          echo "$KEY_ENV=sb_publishable_local_native_unverified"
+        } >> "$GITHUB_ENV"
