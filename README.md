@@ -14,9 +14,9 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 | `actions/changed/` | 指定したパスに変更があるかを返すアクション (変更がないときに重いジョブを飛ばす) | `uses: ...@<SHA>` |
 | `templates/AGENTS.section.md` | `AGENTS.md` に貼る運用の節 | コピー |
 | `templates/.claude/settings.json` | 危険なコマンドの deny | コピー |
-| `ops/` | ワークスペースに 1 つ置く Orca の ops の bot と、その道具 (linear-janitor: 閉じた Issue を Obsidian に残して消す。Issue の数を数える) | — |
+| `ops/` | ワークスペースに 1 つ置く Orca の ops の bot と、その道具 (linear-janitor: 閉じた Issue を Obsidian に残して消す。Issue の数を数える。manager-precheck: Manager を定期で起こすかを決める) | — |
 | `docs/SETUP.md` | 導入の手順 | — |
-| `docs/automations.md` | Scout・Reporter の定期実行 | — |
+| `docs/automations.md` | Manager の起動・Scout・Reporter の定期実行 | — |
 | `docs/obsidian.md` | 消した Issue を残す Obsidian の vault (git で同期) | — |
 
 ## 流れ

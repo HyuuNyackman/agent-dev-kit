@@ -1,6 +1,6 @@
 # ops の bot
 
-ワークスペース全体の運用の仕事を受け持つ Orca の bot。リポジトリごとではなく、Linear のワークスペースに 1 つ置く。今は linear-janitor だけ。Scout・Reporter・CI の失敗の受け取りも、ここに足していく。
+ワークスペース全体の運用の仕事を受け持つ Orca の bot。リポジトリごとではなく、Linear のワークスペースに 1 つ置く。今は linear-janitor と manager-precheck。Scout・Reporter・CI の失敗の受け取りも、ここに足していく。
 
 ## bot を作る
 
@@ -66,3 +66,19 @@ orca automations create --bot ops --name "linear-janitor" \
 ```
 
 bot の手順は [`linear-janitor/BOT.md`](linear-janitor/BOT.md)。
+
+## manager-precheck (Manager を起こすか決める)
+
+Manager の定期実行 ([`docs/automations.md`](../docs/automations.md)) の precheck。起こす理由があるときだけ 0 で終わり、なければ 3 で終わって、その回は AI を使わずに飛ばす。エラーは 2。
+
+起こす理由:
+
+- In Progress の Project に、起動してよい Issue がある (Backlog か Todo で、`human:decision`・`human:task` が付いていない)
+- In Progress の Project の説明に `未作成:` の項目が残っていて、Issue を作る空きがある (空きは `count` と同じく `maxIssues` から数える。`maxIssues` がなければ、空きはあるものとする)
+
+設定は linear-janitor と同じ `linear-janitor.json` を使い、`teams` のチームの Issue と Project だけを見る。`--team ABC` で、そのチームだけにする。API キーも linear-janitor と同じ。
+
+```bash
+node "$B/kit/ops/manager-precheck/precheck.mjs" --config "$B/linear-janitor.json" --team ABC          # 起動してよい Issue と、未作成: の数
+node "$B/kit/ops/manager-precheck/precheck.mjs" --config "$B/linear-janitor.json" --team ABC --json   # 同じものを JSON で
+```
