@@ -26,7 +26,7 @@ Supabase を使うリポジトリに共通の CI の部品。kit の共通の手
 | `SUPABASE_DB_PASSWORD` | Secret | migrate | 本番の DB のパスワード |
 | `SUPABASE_PROJECT_REF` | Secret | migrate | 本番のプロジェクトの ref |
 
-名前は呼ぶ側で決めてよい。Secrets は `secrets: inherit` ではなく、下の例のように 1 つずつ渡す。fork からの PR と Dependabot の PR には Secrets が渡らないので、dry-run は同じリポジトリのブランチからの PR だけで動く。
+名前は呼ぶ側で決めてよい。Secrets は `secrets: inherit` ではなく、下の例のように 1 つずつ渡す。fork からの PR には Secrets が渡らないので、dry-run は同じリポジトリのブランチからの PR だけで動く。Dependabot の PR にも Actions の Secrets は渡らないが、マイグレーションを変えないので dry-run は動かない。
 
 ## 呼び出し側の例
 
