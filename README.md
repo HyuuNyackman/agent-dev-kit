@@ -9,7 +9,9 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 |---|---|---|
 | `skills/manager/` | Manager の手順 (`/manager`)、ワーカーの指示書 (`templates/`)、Project の説明のテンプレート (`templates/project.md`) | APM |
 | `skills/commit-rules/`、`skills/pr-rules/` | コミット・ブランチ・PR の規約 (`agent/<key>-<slug>`) | APM |
-| `.github/workflows/agent-auto-merge.yml` | エージェントの PR に自動マージを設定する再利用ワークフロー | `uses: ...@v1` |
+| `.github/workflows/agent-auto-merge.yml` | エージェントの PR に自動マージを設定する再利用ワークフロー | `uses: ...@<SHA>` |
+| `.github/workflows/agent-claude-review.yml` | Claude で PR をレビューし、結果を必須チェックにする再利用ワークフロー (手順は `skills/ci-code-review/`、判定は `scripts/ci/review-state.mjs`) | `uses: ...@<SHA>` |
+| `actions/changed/` | 指定したパスに変更があるかを返すアクション (変更がないときに重いジョブを飛ばす) | `uses: ...@<SHA>` |
 | `templates/AGENTS.section.md` | `AGENTS.md` に貼る運用の節 | コピー |
 | `templates/.claude/settings.json` | 危険なコマンドの deny | コピー |
 | `ops/` | ワークスペースに 1 つ置く Orca の ops の bot と、その道具 (linear-janitor: 閉じた Issue を Obsidian に残して消す。Issue の数を数える) | — |

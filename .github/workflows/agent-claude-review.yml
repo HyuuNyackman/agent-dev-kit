@@ -1,0 +1,105 @@
+name: Agent Claude Review
+
+# 再利用ワークフロー。Claude で PR をレビューし、結果をマージの必須チェックにする。
+# レビューの手順 (skills/ci-code-review) と判定 (scripts/ci/review-state.mjs) は、呼ばれたこのリポジトリの同じコミットから取る。
+# 呼ぶ側の PR の変更で、手順や判定を変えられないようにするため。
+#
+# 呼び出し側の例 (ci.yml の jobs の 1 つ):
+#
+#   claude-review:
+#     if: github.event_name == 'pull_request' && github.event.action != 'closed'
+#     # タグは動かせるので、完全なコミット SHA で固定する (docs/SETUP.md の 4)。
+#     uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-claude-review.yml@<コミット SHA> # v1
+#     secrets:
+#       claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+#     permissions:
+#       contents: read
+#       pull-requests: write
+#       issues: read
+#       id-token: write
+#
+# モデルと最大ターン数は、呼ぶ側のリポジトリ変数 CLAUDE_MODEL・CLAUDE_MAX_TURNS で変えられる。
+
+on:
+  workflow_call:
+    secrets:
+      claude_code_oauth_token:
+        required: true
+
+jobs:
+  claude-review:
+    # スキップは必須チェックで成功の扱いになるので、スキップはドラフトだけ。レビューしない PR は下で失敗にする。
+    # ドラフトを ready にしたとき (ready_for_review) に、呼ぶ側の CI が動くようにしておくこと。
+    if: github.event.pull_request.draft == false
+    concurrency:
+      group: claude-review-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+    steps:
+      # オーナー本人の操作で、同じリポジトリのブランチからの PR だけをレビューする。それ以外は失敗にし、人が見てマージする。
+      - name: Check author
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$ACTOR" != "$OWNER" ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::オーナー以外の操作 ($ACTOR) か fork ($HEAD_REPO) の PR は、Claude がレビューしません。人が内容を確認してマージしてください。"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      # claude-code-action は作業ディレクトリの .claude/ を戻すので、skill は ~/.claude/skills/ に置く。
+      - name: Load review tools
+        env:
+          KIT_REPO: ${{ job.workflow_repository }}
+          KIT_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [ -z "$KIT_REPO" ] || [ -z "$KIT_SHA" ]; then
+            echo "::error::job.workflow_repository か job.workflow_sha が取れません。" && exit 1
+          fi
+          get() { gh api -H 'Accept: application/vnd.github.raw' "repos/$KIT_REPO/contents/$1?ref=$KIT_SHA"; }
+          mkdir -p "$HOME/.claude/skills/ci-code-review" "$RUNNER_TEMP/review"
+          get skills/ci-code-review/SKILL.md > "$HOME/.claude/skills/ci-code-review/SKILL.md"
+          get scripts/ci/review-state.mjs > "$RUNNER_TEMP/review/review-state.mjs"
+
+      - name: Plan review
+        id: plan
+        run: |
+          gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" \
+            | node "$RUNNER_TEMP/review/review-state.mjs" plan "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Run Claude Code Review
+        if: steps.plan.outputs.skip != 'true'
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+        with:
+          claude_code_oauth_token: ${{ secrets.claude_code_oauth_token }}
+          allow_fork_prs: 'false'
+          prompt: '/ci-code-review ${{ github.repository }} ${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }} ${{ steps.plan.outputs.since }}'
+          claude_args: |
+            --model ${{ vars.CLAUDE_MODEL || 'claude-sonnet-5-5' }}
+            --max-turns ${{ vars.CLAUDE_MAX_TURNS || '30' }}
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),mcp__github_inline_comment__create_inline_comment"
+
+      # head の SHA のレビューが「指摘なし」のときだけ通す。
+      - name: Judge review result
+        run: |
+          gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" \
+            | node "$RUNNER_TEMP/review/review-state.mjs" judge "$HEAD_SHA"

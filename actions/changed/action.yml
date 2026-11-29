@@ -1,0 +1,30 @@
+name: Changed
+description: >-
+  PR なら base から、push なら前のコミットから、指定したパスに変更があるかを返す。
+  比較元がないとき (手動実行、新しいブランチ) は、変更ありとして扱う。checkout は fetch-depth 0 で行うこと。
+
+inputs:
+  paths:
+    description: 調べるパス (空白区切り)
+    required: true
+outputs:
+  changed:
+    description: "'true' か 'false'"
+    value: ${{ steps.diff.outputs.changed }}
+
+runs:
+  using: composite
+  steps:
+    - id: diff
+      shell: bash
+      env:
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        PATHS: ${{ inputs.paths }}
+      run: |
+        if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        elif git diff --name-only "$BASE" HEAD -- $PATHS | grep -q .; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+        fi
