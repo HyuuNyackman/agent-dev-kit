@@ -35,6 +35,25 @@ dependencies:
 - 呼ぶときは、タグ (`@v1`) ではなく、完全なコミット SHA で固定する (例: `agent-auto-merge.yml@<SHA> # v1.x.y`)。タグは後から動かせるため。Dependabot (`package-ecosystem: github-actions`) で、SHA の更新の PR を作らせる。この PR は、`.github/` の下の YAML の `uses:` の行だけを変えるなら、`agent-claude-review.yml` が Claude を走らせずに成功にする。ほかのファイルや行も変える Dependabot の PR は失敗になるので、人が見てマージする。
 - 必須チェックにするもの: lint・型・テスト、(DB があれば) DB のテスト、AI のレビュー (`<呼ぶ側のジョブ名> / claude-review`)。
 - リポジトリの設定で「Allow auto-merge」を有効にする (§5 のスキルが設定する)。
+- リリースの PR (`develop → main`) の本文に確認事項の要約を書くなら、`agent-release-summary.yml` を呼ぶ (書き方はファイルの先頭のコメント)。下の設定ファイルを置く。
+
+### リリースの要約の設定ファイル
+
+既定のパスは `.github/release-summary.json` (input の `config-path` で変えられる)。例は `templates/.github/release-summary.json` (Supabase を使う場合)。
+ファイルがなければ、汎用の部分 (含まれる Issue、コミットとファイルの数、ワークフロー (`.github/`) と依存の変更) だけを出す。知らないキーや型の違いがあると、ジョブを失敗にする。
+
+| キー | 型 | 既定 | 内容 |
+|---|---|---|---|
+| `issueKey` | 文字列 | なし | Issue のキー (例: `ABC`)。件名のどこかの `ABC-12`・`abc-12` を拾う。なければ、件名の先頭の `[abc-12]` か `ABC-12` だけを拾う |
+| `migrations.dir` | 文字列 | なし | マイグレーションのディレクトリ (例: `supabase/migrations`)。下の `.sql` の追加を数え、既存のファイルの変更・削除を警告にする |
+| `migrations.riskySql` | 真偽 | `true` | 足した SQL から、危ない文 (`drop`・`truncate`・`delete`・型の変更・`not null` の追加・RLS の無効化など) を探して警告にする |
+| `authPaths` | パターンの配列 | `[]` | 認証・RLS とみなすパス |
+| `configFiles` | パターンの配列 | `[]` | 本番の設定との差を確かめる設定ファイル (例: `app.json`) |
+| `dependencyFiles` | パターンの配列 | `package.json` と主なロックファイル | 依存のファイル。`package.json` は、変わった行も載せる |
+| `checks` | 文字列の配列 | `[]` | 確認の項目の最後に足す項目 (例: 「Preview で確かめた」) |
+| `sections` | `{ "title", "body" }` の配列 | `[]` | 最後に足す節 (例: 確認用のアカウントの注意) |
+
+パターンは、`/` で終わればその下のすべて、`*` は `/` 以外の 0 文字以上、`**` は `/` を含む 0 文字以上 (例: `src/features/auth/`、`**/*rls*`)。それ以外は、リポジトリのルートからのパスとの完全一致。
 
 ## 5. GitHub のブランチ保護 (AI にマージさせないための本体)
 
