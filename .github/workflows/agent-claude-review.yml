@@ -19,6 +19,9 @@ name: Agent Claude Review
 #       id-token: write
 #
 # モデルと最大ターン数は、呼ぶ側のリポジトリ変数 CLAUDE_MODEL・CLAUDE_MAX_TURNS で変えられる。
+#
+# Dependabot の PR のうち、.github/ の下の YAML の `uses:` の参照 (SHA と版のコメント) だけを変えるものは、
+# Claude を走らせずに成功にする (判定は scripts/ci/dependabot-actions-only.mjs)。それ以外の Dependabot の PR は失敗にする。
 
 on:
   workflow_call:
@@ -28,7 +31,7 @@ on:
 
 jobs:
   claude-review:
-    # スキップは必須チェックで成功の扱いになるので、スキップはドラフトだけ。レビューしない PR は下で失敗にする。
+    # スキップは必須チェックで成功の扱いになるので、スキップはドラフトだけ。レビューしない PR は下 (Check author) で失敗か成功にする。
     # ドラフトを ready にしたとき (ready_for_review) に、呼ぶ側の CI が動くようにしておくこと。
     if: github.event.pull_request.draft == false
     concurrency:
@@ -48,24 +51,6 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
     steps:
-      # オーナー本人の操作で、同じリポジトリのブランチからの PR だけをレビューする。それ以外は失敗にし、人が見てマージする。
-      - name: Check author
-        env:
-          ACTOR: ${{ github.actor }}
-          OWNER: ${{ github.repository_owner }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          if [ "$ACTOR" != "$OWNER" ] || [ "$HEAD_REPO" != "$REPO" ]; then
-            echo "::error::オーナー以外の操作 ($ACTOR) か fork ($HEAD_REPO) の PR は、Claude がレビューしません。人が内容を確認してマージしてください。"
-            exit 1
-          fi
-
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-
       # claude-code-action は作業ディレクトリの .claude/ を戻すので、skill は ~/.claude/skills/ に置く。
       - name: Load review tools
         env:
@@ -79,15 +64,53 @@ jobs:
           mkdir -p "$HOME/.claude/skills/ci-code-review" "$RUNNER_TEMP/review"
           get skills/ci-code-review/SKILL.md > "$HOME/.claude/skills/ci-code-review/SKILL.md"
           get scripts/ci/review-state.mjs > "$RUNNER_TEMP/review/review-state.mjs"
+          get scripts/ci/dependabot-actions-only.mjs > "$RUNNER_TEMP/review/dependabot-actions-only.mjs"
+
+      # オーナー本人の操作で、同じリポジトリのブランチからの PR だけをレビューする。
+      # Dependabot の PR は、アクションの参照の更新だけなら、レビューせずに成功にする。それ以外は失敗にし、人が見てマージする。
+      - name: Check author
+        id: author
+        env:
+          ACTOR: ${{ github.actor }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          check="$RUNNER_TEMP/review/dependabot-actions-only.mjs"
+          mode=$(node "$check" mode)
+          case "$mode" in
+            review) ;;
+            dependabot)
+              gh pr diff "$PR" --repo "$REPO" > "$RUNNER_TEMP/review/pr.diff"
+              if ! node "$check" check < "$RUNNER_TEMP/review/pr.diff"; then
+                echo "::error::アクションの参照の更新だけではない Dependabot の PR は、Claude がレビューしません。人が内容を確認してマージしてください。"
+                exit 1
+              fi
+              echo "Dependabot のアクションの更新なので、レビューせずに通します。"
+              ;;
+            *)
+              echo "::error::オーナー以外の操作 ($ACTOR) か fork ($HEAD_REPO) の PR は、Claude がレビューしません。人が内容を確認してマージしてください。"
+              exit 1
+              ;;
+          esac
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        if: steps.author.outputs.mode == 'review'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
 
       - name: Plan review
         id: plan
+        if: steps.author.outputs.mode == 'review'
         run: |
           gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" \
             | node "$RUNNER_TEMP/review/review-state.mjs" plan "$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Run Claude Code Review
-        if: steps.plan.outputs.skip != 'true'
+        if: steps.author.outputs.mode == 'review' && steps.plan.outputs.skip != 'true'
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           claude_code_oauth_token: ${{ secrets.claude_code_oauth_token }}
@@ -100,6 +123,7 @@ jobs:
 
       # head の SHA のレビューが「指摘なし」のときだけ通す。
       - name: Judge review result
+        if: steps.author.outputs.mode == 'review'
         run: |
           gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" \
             | node "$RUNNER_TEMP/review/review-state.mjs" judge "$HEAD_SHA"
