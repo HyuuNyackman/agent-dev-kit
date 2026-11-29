@@ -1,0 +1,26 @@
+name: Delete merged branch
+description: >-
+  マージした PR の head のブランチを消す。後片付け (Preview の削除など) のステップの後に置き、
+  後片付けに失敗したらブランチが残って気づけるようにする。マージせずに閉じた PR、守るブランチ、
+  fork の PR のブランチは消さない。もう消えているときは成功にする。
+  pull_request (closed) のイベントで呼び、ジョブに contents: write を与えること。checkout は要らない。
+
+inputs:
+  protected-branches:
+    description: 消さないブランチ (空白区切り)
+    required: false
+    default: develop main
+  token:
+    description: contents の書き込みを持つ token
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PROTECTED_BRANCHES: ${{ inputs.protected-branches }}
+        SCRIPT: ${{ github.action_path }}/../../scripts/ci/delete-merged-branch.mjs
+      run: node "$SCRIPT"
