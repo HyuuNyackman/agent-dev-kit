@@ -118,6 +118,24 @@ test('実行: dry-run と同じ JSON を gh api に渡す。2 回実行しても
   assert.equal(normalize(second.ghLog), expected + expected);
 });
 
+test('--dry-run: delete_branch_on_merge を省くと true、false ならリポジトリの設定に false を送る', () => {
+  for (const [value, expected] of [
+    [undefined, true],
+    [true, true],
+    [false, false],
+  ]) {
+    const config = { required_checks: CHECKS };
+    if (value !== undefined) config.delete_branch_on_merge = value;
+    const env = setup(config);
+    const r = run(env, ['--dry-run', '--repo', 'owner/repo', env.configPath]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(requests(r.stdout)[2].body, {
+      allow_auto_merge: true,
+      delete_branch_on_merge: expected,
+    });
+  }
+});
+
 test('テンプレートの設定ファイルは、そのまま通る', () => {
   const env = setup();
   const r = run(env, ['--dry-run', '--repo', 'owner/repo', TEMPLATE]);
@@ -141,6 +159,11 @@ const bad = [
   ['required_checks に重複', { required_checks: ['a', 'a'] }, /同じ名前が 2 回/],
   ['知らないキー', { required_checks: CHECKS, required_check: [] }, /知らないキー: required_check/],
   ['ブランチの名前が空', { required_checks: CHECKS, main_branch: '' }, /main_branch は/],
+  [
+    'delete_branch_on_merge が文字列',
+    { required_checks: CHECKS, delete_branch_on_merge: 'false' },
+    /delete_branch_on_merge は/,
+  ],
   ['ブランチが同じ', { required_checks: CHECKS, develop_branch: 'main' }, /同じ/],
 ];
 

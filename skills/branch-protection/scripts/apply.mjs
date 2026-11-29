@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 
 const USAGE = '使い方: apply.sh [--dry-run] [--repo <owner/repo>] <設定ファイル>';
-const KEYS = ['required_checks', 'develop_branch', 'main_branch'];
+const KEYS = ['required_checks', 'develop_branch', 'main_branch', 'delete_branch_on_merge'];
 
 function usage(message) {
   if (message) console.error(`エラー: ${message}`);
@@ -56,6 +56,9 @@ function validate(config) {
   for (const k of ['develop_branch', 'main_branch']) {
     if (k in config && !nonEmptyString(config[k])) errors.push(`${k} は、空でない文字列にする`);
   }
+  if ('delete_branch_on_merge' in config && typeof config.delete_branch_on_merge !== 'boolean') {
+    errors.push('delete_branch_on_merge は、true か false にする');
+  }
   if ((config.develop_branch ?? 'develop') === (config.main_branch ?? 'main')) {
     errors.push('develop_branch と main_branch が同じ');
   }
@@ -67,7 +70,8 @@ function validate(config) {
 //   - 管理者は、必須チェックを迂回できる。必須チェックがどうしても通らない PR (例: ワークフローのファイルを
 //     変えて、AI のレビューが走らない) を、管理者が確かめてマージするための逃げ道。
 // main: 本番への反映の入口。管理者にも強制する。承認は 0 人 (リリースの PR を自分でマージするため)。
-// 最後に、自動マージを許可し、マージの後にブランチを消す。
+// 最後に、自動マージを許可し、マージの後にブランチを消す (delete_branch_on_merge が false なら消さない。
+// 例: CI が後片付けを済ませてから、自分でブランチを消すとき)。
 function requests(repo, config) {
   const protection = (enforceAdmins) => ({
     required_status_checks: { strict: false, contexts: config.required_checks },
@@ -79,6 +83,7 @@ function requests(repo, config) {
   });
   const develop = config.develop_branch ?? 'develop';
   const main = config.main_branch ?? 'main';
+  const deleteBranch = config.delete_branch_on_merge ?? true;
   return [
     {
       method: 'PUT',
@@ -95,8 +100,10 @@ function requests(repo, config) {
     {
       method: 'PATCH',
       path: `repos/${repo}`,
-      body: { allow_auto_merge: true, delete_branch_on_merge: true },
-      done: `自動マージを許可し、マージの後にブランチを消すようにした: ${repo}`,
+      body: { allow_auto_merge: true, delete_branch_on_merge: deleteBranch },
+      done: deleteBranch
+        ? `自動マージを許可し、マージの後にブランチを消すようにした: ${repo}`
+        : `自動マージを許可し、マージの後にブランチを消さないようにした: ${repo}`,
     },
   ];
 }
