@@ -13,7 +13,8 @@ name: Agent Auto Merge
 #     pull-requests: write
 #   jobs:
 #     auto-merge:
-#       uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@v1
+#       # タグは動かせるので、呼ぶ側では完全なコミット SHA で固定する (docs/SETUP.md の 4)。
+#       uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@<コミット SHA> # v1
 #
 # 前提: リポジトリの設定で「Allow auto-merge」を有効にし、base のブランチに必須チェックを設定する。
 # 必須チェックがないと、即座にマージされる。
