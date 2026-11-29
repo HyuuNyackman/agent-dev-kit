@@ -17,11 +17,13 @@ Orca の automation で動かす。コマンドは Orca 1.4.278 の `orca automa
 orca automations create --name "manager" \
   --trigger weekdays --time 09:00 --timezone Asia/Tokyo \
   --provider claude --workspace <main の worktree> \
-  --precheck "<In Progress の Project に、Backlog か Todo で human:* のない Issue があれば 0 で終わるコマンド>" \
+  --precheck "node $B/kit/ops/manager-precheck/precheck.mjs --config $B/linear-janitor.json --team <チームのキー>" \
   --prompt "/manager In Progress の Project の、起動してよい Issue を、手順 4 から進める。"
 ```
 
-- precheck のコマンドは未作成。`orca linear list-issues` (Orca に Linear の API キーを入れてから使える) で Project と状態を絞れるかを試して作る。
+- `$B` は ops の bot のフォルダ ([`ops/README.md`](../ops/README.md))。precheck は ops の道具 [`manager-precheck`](../ops/README.md#manager-precheck-manager-を起こすか決める) で、設定は linear-janitor と同じファイルを使う。AI を使わない。
+- 起こすのは、In Progress の Project に起動してよい Issue (Backlog か Todo で、`human:decision`・`human:task` が付いていない) があるときと、Project の説明に `未作成:` が残っていて Issue を作る空きがあるとき (0 で終わる)。どちらもなければ 3 で終わり、その回は飛ばす。エラーは 2 (その回は飛ぶ。続くなら API キーと設定を確かめる)。
+- `--team` は、Manager が受け持つチーム。省くと、設定の `teams` のチームをすべて見る。
 - 起動した Issue は、ワーカーがコミットすると In Progress に変わる (Linear の GitHub 連携)。Backlog・Todo に残らないので、二重に起動しない。
 
 ## Scout (見張り番)
