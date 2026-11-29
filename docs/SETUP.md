@@ -57,6 +57,7 @@ dependencies:
   ```
 
   GITHUB_TOKEN で PR を作るなら、Settings → Actions → General の「Allow GitHub Actions to create and approve pull requests」を有効にする。ただし GITHUB_TOKEN で作った PR では CI が動かず、必須チェックが揃わない。CI を動かすなら、`contents` と `pull-requests` の書き込みを持つ fine-grained PAT か GitHub App の token を `APM_BUMP_TOKEN` に入れて渡す。PR のブランチ (`apm-bump/`) は `agent/` ではないので自動マージされず、人がマージする。
+- 技術ごとの部品 (DB のマイグレーションやテストなど) は `stacks/<技術>/README.md` を見て、使うものだけ入れる。
 - 必須チェックにするもの: lint・型・テスト、(DB があれば) DB のテスト、AI のレビュー (`<呼ぶ側のジョブ名> / claude-review`)。
 - リポジトリの設定で「Allow auto-merge」を有効にする (§5 のスキルが設定する)。
 - リリースの PR (`develop → main`) の本文に確認事項の要約を書くなら、`agent-release-summary.yml` を呼ぶ (書き方はファイルの先頭のコメント)。下の設定ファイルを置く。
