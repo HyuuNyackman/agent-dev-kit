@@ -38,9 +38,9 @@ on:
         type: string
         default: ''
       apm-version:
-        description: 入れる APM の CLI の版 (microsoft/apm のリリースのタグ。latest で最新)
+        description: 入れる APM の CLI の版 (microsoft/apm のリリースのタグ。latest で最新)。空なら apm.lock.yaml の apm_version、それもなければ 0.38.0
         type: string
-        default: '0.37.0'
+        default: ''
     secrets:
       token:
         description: checkout・push・PR に使う token。なければ GITHUB_TOKEN
@@ -112,13 +112,28 @@ jobs:
           fi
           node "$RUNNER_TEMP/apm-bump/apm-bump.mjs" bump "$KIT_REPO" "$TAG" apm.yml | tee -a "$GITHUB_OUTPUT"
 
+      # ロックを作った版と違う CLI で install すると、ロックが書き換わる。ロックの apm_version に合わせる。
+      - name: Resolve APM version
+        id: apm
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          APM_VERSION_INPUT: ${{ inputs.apm-version }}
+        run: |
+          version="$APM_VERSION_INPUT"
+          if [ -z "$version" ] && [ -f apm.lock.yaml ]; then
+            version=$(sed -n "s/^apm_version:[[:space:]]*['\"]\{0,1\}\([^'\"[:space:]]*\).*/\1/p" apm.lock.yaml | head -n 1)
+          fi
+          version="${version:-0.38.0}"
+          echo "APM の CLI の版: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       # APM の公式のアクションで、CLI だけを入れる (apm install は次の手順で行う)。
       - name: Setup APM
         if: steps.bump.outputs.changed == 'true'
         uses: microsoft/apm-action@64544310be26812256300543071bfbaa8bc93aad # v1.12.0
         with:
           setup-only: 'true'
-          apm-version: ${{ inputs.apm-version }}
+          apm-version: ${{ steps.apm.outputs.version }}
 
       - name: Update lockfile
         if: steps.bump.outputs.changed == 'true'

@@ -49,7 +49,7 @@ dependencies:
       uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-apm-bump.yml@<コミット SHA> # v1.x.y
       with:
         base-branch: develop # 省略すると既定のブランチ
-        apm-version: '0.37.0' # 手元の apm と揃える
+        # apm-version: '0.38.0' # 省略すると apm.lock.yaml の apm_version に合わせる
       secrets:
         token: ${{ secrets.APM_BUMP_TOKEN }} # 省略すると GITHUB_TOKEN
   ```
