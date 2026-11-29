@@ -33,6 +33,29 @@ dependencies:
 
 - 再利用ワークフローを呼ぶ。自動マージは `.github/workflows/auto-merge.yml` から `agent-auto-merge.yml` を、レビューは CI の入口から `agent-claude-review.yml` を呼ぶ (書き方は各ファイルの先頭のコメント)。レビューには、Secrets の `CLAUDE_CODE_OAUTH_TOKEN` が要る。agent-dev-kit が public なら、どのリポジトリからも呼べる。private にしている場合は、呼べるのは同じ持ち主の private のリポジトリだけで、agent-dev-kit の Settings → Actions → General → Access で、持ち主のリポジトリからのアクセスを許す。
 - 呼ぶときは、タグ (`@v1`) ではなく、完全なコミット SHA で固定する (例: `agent-auto-merge.yml@<SHA> # v1.x.y`)。タグは後から動かせるため。Dependabot (`package-ecosystem: github-actions`) で、SHA の更新の PR を作らせる。この PR は、`.github/` の下の YAML の `uses:` の行だけを変えるなら、`agent-claude-review.yml` が Claude を走らせずに成功にする。ほかのファイルや行も変える Dependabot の PR は失敗になるので、人が見てマージする。
+- `apm.yml` の kit のスキルの版 (`#vX.Y.Z`) は Dependabot では上がらない。`agent-apm-bump.yml` を定期と手動で呼び、kit に新しいタグが出たら、版を上げて `apm install` した PR を作らせる。PR のブランチは `apm-bump/agent-dev-kit` で、既にあれば更新し、変更がなければ何もしない。`#main` などの版のない書き方は変えない。
+
+  ```yaml
+  # .github/workflows/apm-bump.yml
+  name: APM Bump
+  on:
+    schedule:
+      - cron: '0 0 * * 1' # 毎週月曜 09:00 (JST)
+    workflow_dispatch:
+  permissions:
+    contents: write
+    pull-requests: write
+  jobs:
+    apm-bump:
+      uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-apm-bump.yml@<コミット SHA> # v1.x.y
+      with:
+        base-branch: develop # 省略すると既定のブランチ
+        # apm-version: '0.38.0' # 省略すると apm.lock.yaml の apm_version に合わせる
+      secrets:
+        token: ${{ secrets.APM_BUMP_TOKEN }} # 省略すると GITHUB_TOKEN
+  ```
+
+  GITHUB_TOKEN で PR を作るなら、Settings → Actions → General の「Allow GitHub Actions to create and approve pull requests」を有効にする。ただし GITHUB_TOKEN で作った PR では CI が動かず、必須チェックが揃わない。CI を動かすなら、`contents` と `pull-requests` の書き込みを持つ fine-grained PAT か GitHub App の token を `APM_BUMP_TOKEN` に入れて渡す。PR のブランチ (`apm-bump/`) は `agent/` ではないので自動マージされず、人がマージする。
 - 必須チェックにするもの: lint・型・テスト、(DB があれば) DB のテスト、AI のレビュー (`<呼ぶ側のジョブ名> / claude-review`)。
 - リポジトリの設定で「Allow auto-merge」を有効にする (§5 のスキルが設定する)。
 - リリースの PR (`develop → main`) の本文に確認事項の要約を書くなら、`agent-release-summary.yml` を呼ぶ (書き方はファイルの先頭のコメント)。下の設定ファイルを置く。
