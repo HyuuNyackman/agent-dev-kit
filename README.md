@@ -17,12 +17,12 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 | `ops/` | ワークスペースに 1 つ置く Orca の ops の bot と、その道具 (linear-janitor: 閉じた Issue を Obsidian に残して消す。Issue の数を数える) | — |
 | `docs/SETUP.md` | 導入の手順 | — |
 | `docs/automations.md` | Scout・Reporter の定期実行 | — |
-| `docs/obsidian.md` | 消した Issue を残す Obsidian の vault (git で同期) | — |
+| `docs/obsidian.md` | 消した Issue と調査メモを残す Obsidian の vault (git で同期) | — |
 
 ## 流れ
 
 ```text
-原案 → 要件整理 →【A: 要件の承認】→ 設計 →【B: 設計の承認 (重要なときだけ)】
+原案 → 要件整理 →【A: 要件の承認】→ (必要なときだけ) 調査 → 設計 →【B: 設計の承認 (重要なときだけ)】
 → Project を作り (Planned)、タスク分解 (受け入れ条件・テストケース)
 →【C: 人が Project を In Progress にする = 計画の承認】
 → 実装 + 単体テスト → PR → CI (検査・Claude のレビュー) → 自動マージ (develop)
@@ -37,6 +37,7 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 | 役割 | 担い手 | 仕事 | 人の承認 |
 |---|---|---|---|
 | Manager | Orca のチャット (慣れたら bot) | 要件整理、タスク分解、ワーカーの起動、ブロッカーへの対応、人への相談 | A・C |
+| 調査担当 | ワーカー (任意、読むだけ) | 外部サービスの仕様・ライブラリの選定などを出典つきで調べ、Obsidian の vault にメモを残す | — |
 | 設計担当 | ワーカー (書くのは設計メモと ADR だけ) | 技術選定、データ設計、API、リスク | B |
 | Developer | ワーカー | テストケースからテスト、実装、PR、CI を待って直す | — |
 | Reviewer | CI の Claude (必須) + ワーカー (任意、別のエージェント) | 仕様・セキュリティ・保守性の指摘 | — |

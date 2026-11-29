@@ -1,6 +1,6 @@
 ---
 name: manager
-description: 原案から要件整理・設計・Linear の Project とタスク分解・承認待ち・Orca ワーカーの実行・完了の確認・報告までを進める Manager の手順。/manager で明示的に呼び出す。
+description: 原案から要件整理・調査 (任意)・設計・Linear の Project とタスク分解・承認待ち・Orca ワーカーの実行・完了の確認・報告までを進める Manager の手順。/manager で明示的に呼び出す。
 disable-model-invocation: true
 ---
 
@@ -24,9 +24,36 @@ disable-model-invocation: true
 
 原案を、目的 / 対象ユーザー / 主要機能 / やらないこと / 未決事項 (質問は 5 つまで) に整理する。課金・認証・個人情報に関わる点は明記する。**人に見せて、承認を待つ。**
 
+### 1.5. 調査 (任意)
+
+設計の前に、事実を確かめないと選べないことがあれば、調査担当 (`templates/researcher.md`) を起動する。次のようなとき。
+
+- 外部サービス (課金、認証、通知、地図など) を使い、その仕様・料金・制限を確かめる
+- ライブラリやサービスを、いくつかの候補から選ぶ
+- 既存のコードや外部の仕様が分からず、設計の前提が置けない
+
+調べなくても設計できるなら飛ばす。調査担当は読むだけで、コードを変えず PR を作らない。出典つきの調査メモを Obsidian の vault の `Dev/<repo>/Research/<日付> <題>.md` に書き、要約と結論を返す。
+
+1. vault の場所を、ops の bot の設定 (`linear-janitor.json` の `vault`) から読む。リポジトリには書かない (git に入れない)。
+
+   ```bash
+   B=$(dirname "$(grep -l '"name": "ops"' ~/.orca/bots/*/bot.json)")
+   node -e 'const c=require(process.argv[1]); console.log(c.vault ?? "")' "$B/linear-janitor.json"
+   ```
+
+   相対パスなら、`linear-janitor.json` のフォルダからのパスにする。ops の bot がない、`vault` がない、フォルダがないときは、`VAULT` を「なし」にする (調査担当は、メモを書かずに要約だけ返す)。
+2. spec を `templates/researcher.md` から作り、起動する。1 つの問いのまとまりに 1 つのワーカーにする。
+
+   ```text
+   orca orchestration worker-start --environment local --spec-file <spec> \
+     --worktree new-child --name <project>-research --base-branch origin/develop --agent claude
+   ```
+
+3. 報告を受けたら、メモのパス・結論・要約・確かめられなかったことを、設計担当の spec の `REQUIREMENTS` に足して渡す。人の判断が要る点は、ゲート B で人に見せる。vault がなくて書けなかったときは、そのことも人に伝える。
+
 ### 2. 設計 → ゲート B
 
-設計担当 (`templates/designer.md`) に、設計メモ `docs/design/<project>.md` を PR で出させる。課金、認証・RLS、ネイティブモジュール、外部サービス、大きな依存パッケージを含むときは、**人に見せて、承認を待つ。**
+設計担当 (`templates/designer.md`) に、設計メモ `docs/design/<project>.md` を PR で出させる。調査をしたときは、その結論と出典を設計メモか ADR に書かせ、調査メモの名前で参照させる。課金、認証・RLS、ネイティブモジュール、外部サービス、大きな依存パッケージを含むときは、**人に見せて、承認を待つ。**
 
 ### 3. Project とタスク分解 → ゲート C
 
@@ -102,6 +129,10 @@ In Progress の Project に、**承認された一覧にない** Issue を足す
 | `DB_NOTE` | `local-db` なら「ローカルの DB を使う。Manager が 1 つずつ動かしている」、違えば「DB は使わない」 |
 | `CHECK_COMMANDS` | `AGENTS.md` の確認のコマンド |
 | `PROJECT` / `REQUIREMENTS` | Project 名 / 承認済みの要件 |
+| `TOPIC` / `QUESTIONS` | 調査担当: 調べることの題 / 答えてほしい問い (箇条書き) |
+| `RELATED` | 調査担当: 関係する Project・Issue・ADR (なければ「なし」) |
+| `VAULT` | 調査担当: vault の場所。`linear-janitor.json` の `vault` から読む (手順 1.5)。なければ「なし」 |
+| `RESEARCH_DIR` | 調査担当: vault の中の書き込み先 `Dev/<repo>/Research` (`<repo>` はリポジトリの名前) |
 
 ## 途中の依頼と復旧
 
