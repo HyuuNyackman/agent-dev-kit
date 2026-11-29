@@ -16,6 +16,7 @@ AI が実装し、人が承認する。`develop` へは必須チェックが通�
 | `.github/workflows/agent-release-summary.yml` | リリースの PR (`develop → main`) の本文に、確認事項の要約 (含まれる Issue、マイグレーション、認証・依存・CI の変更) を書く再利用ワークフロー (要約は `scripts/ci/release-summary.mjs`、設定の例は `templates/.github/release-summary.json`) | `uses: ...@<SHA>` |
 | `actions/changed/` | 指定したパスに変更があるかを返すアクション (変更がないときに重いジョブを飛ばす) | `uses: ...@<SHA>` |
 | `actions/delete-merged-branch/` | マージした PR の head のブランチを消すアクション。後片付けの後に置き、`delete_branch_on_merge: false` と組にする (判定は `scripts/ci/delete-merged-branch.mjs`、呼ぶジョブに `contents: write` が要る) | `uses: ...@<SHA>` |
+| `stacks/cloudflare-workers/` | 静的な SPA を Cloudflare Workers に出す技術ごとの部品。再利用ワークフローの `.github/workflows/stack-cloudflare-workers.yml` で、PR の Preview の公開と削除 (マージした PR のブランチも `actions/delete-merged-branch` で消す)、本番のブランチからのデプロイをする (判定は `scripts/ci/cloudflare-workers.mjs`)。前提と呼び出し側の例は README | `uses: ...@<SHA>` |
 | `templates/AGENTS.section.md` | `AGENTS.md` に貼る運用の節 | コピー |
 | `templates/.github/branch-protection.json` | ブランチ保護の必須チェックの設定の例 | コピー |
 | `templates/.claude/settings.json` | 危険なコマンドの deny | コピー |
