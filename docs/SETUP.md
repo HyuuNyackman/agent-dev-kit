@@ -54,7 +54,7 @@ dependencies:
 2. リポジトリの base ref を `origin/develop` にする: `orca repo set-base-ref`
 3. ブランチ名の接頭辞 (Settings → Git) は `agent` に**しない**。人が Orca で作る worktree のブランチも `agent/` になり、push すると自動でマージされてしまう。ワーカーは spec のブランチ名に `git switch -c` で切り替える。
 4. setup のスクリプトを `<依存のインストール> && apm install --frozen` にする (プロジェクトの設定)。例: `pnpm install && apm install --frozen`。
-5. Linear をつなぐ: Orca の Settings › Integrations に Linear の API キーを入れる (または `orca linear connect`)。定期実行の precheck が `orca linear` を使う。
+5. Linear をつなぐ: Orca の Settings › Integrations に Linear の API キーを入れる (または `orca linear connect`)。Manager の定期実行の precheck (`ops/manager-precheck`) は、これを使わない。ops の bot の道具と同じく、Linear の API キーを `~/.config/agent-dev-kit/linear-api-key` から、設定を bot のフォルダの `linear-janitor.json` から読む ([`ops/README.md`](../ops/README.md))。
 6. 定期実行 (Scout・Reporter) は `docs/automations.md`。
 
 ## 8. 動作の確認
