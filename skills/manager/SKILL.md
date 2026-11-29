@@ -122,25 +122,27 @@ orca orchestration worker-start --environment local --task <task_id> \
 
 | 役割 | spec | エージェント | モデル |
 |---|---|---|---|
-| Researcher (調査担当) | `templates/researcher.md` | `claude` | `opus` |
-| Designer (設計担当) | `templates/designer.md` | `claude` | `opus` |
-| Developer | `templates/developer.md` | `claude` | `sonnet` |
+| Researcher (調査担当) | `templates/researcher.md` | `claude` | `claude-opus-5-5` |
+| Designer (設計担当) | `templates/designer.md` | `claude` | `claude-opus-5-5` |
+| Developer | `templates/developer.md` | `claude` | `claude-sonnet-5-5` |
 | Reviewer | `templates/reviewer.md` | `codex` | `-` |
-| Tester | `templates/tester.md` | `claude` | `sonnet` |
+| Tester | `templates/tester.md` | `claude` | `claude-sonnet-5-5` |
+
+ID は provider の model id をそのまま書く (`opus` のような別名は、Orca を通して通る保証がない)。
 
 - 使う側のリポジトリは、`AGENTS.md` の「Orca での運用」の表に `ワーカー: <役割>` の行を足して上書きする (書き方は `templates/AGENTS.section.md`)。値は `` `<エージェント>` / `<モデル>` ``。**行のない役割は、上の既定値を使う。** 上書きは役割ごとで、ほかの役割には影響しない。
 - 起動するときは、その値を `worker-start --agent <エージェント> --model <モデル>` に渡す。orchestration のガイドの「`--model` は人が指定したときだけ」は、この表と `AGENTS.md` の値を人の指定として扱う。
 - モデルが `-` のときは `--model` を付けない (エージェント自身の設定のモデルで動く)。
-- モデルの値は、そのエージェントに渡すモデルの ID か別名 (Claude なら `opus`・`sonnet`・`haiku` や `claude-sonnet-5-5` のような完全な ID)。`--effort <level>` も付けたいときは、`AGENTS.md` の値に続けて書く (例: `` `claude` / `opus` / `high` ``)。`--effort` は `--model` と一緒にしか渡せない。
+- `--effort <level>` も付けたいときは、`AGENTS.md` の値に続けて書く (例: `` `claude` / `claude-opus-5-5` / `high` ``)。`--effort` は `--model` と一緒にしか渡せない。
 - `--model` を使えるかは、Orca の版とエージェントで違う。起動の前に `worker-start --help` で確かめる。`--model` がない、またはそのエージェントがモデルの指定に対応していない (help の Notes に「launch with the model from their own config」とあるもの) ときは、`--model` を付けずに起動し、エージェント自身の設定のモデルで動いたことを人に伝える。そのモデルを変えたいときは、エージェントの設定 (Claude なら `~/.claude/settings.json` の `model`) で変える。
 
 例: `AGENTS.md` の表に、役割の行が次の 1 行だけあるとき。
 
 ```markdown
-| ワーカー: Researcher | `claude` / `claude-opus-5-5` |
+| ワーカー: Researcher | `claude` / `claude-sonnet-5-5` |
 ```
 
-Researcher は `--agent claude --model claude-opus-5-5` で、ほかの役割は既定値で起動する (Developer なら `--agent claude --model sonnet`、Reviewer なら `--agent codex` で `--model` なし)。役割の行が 1 つもなければ、すべての役割が既定値で起動する。
+Researcher は既定値の `claude-opus-5-5` ではなく `--agent claude --model claude-sonnet-5-5` で、ほかの役割は既定値で起動する (Developer なら `--agent claude --model claude-sonnet-5-5`、Reviewer なら `--agent codex` で `--model` なし)。役割の行が 1 つもなければ、すべての役割が既定値で起動する。
 
 ## 承認の後に Issue を足すとき
 

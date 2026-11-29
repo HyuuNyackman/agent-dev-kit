@@ -14,11 +14,11 @@
 
 <!--
 ワーカーのエージェントとモデルを役割ごとに変えるときは、上の表に `ワーカー: <役割>` の行を足す。
-役割は Researcher・Designer・Developer・Reviewer・Tester。値は `<エージェント>` / `<モデル>` (続けて / `<effort>` も書ける)。
+役割は Researcher・Designer・Developer・Reviewer・Tester。値は `<エージェント>` / `<モデル>` (続けて / `<effort>` も書ける)。モデルは provider の model id をそのまま書く (別名は使わない)。
 モデルを `-` にすると、エージェント自身の設定のモデルで動く。行のない役割は、manager スキルの既定値を使う。例:
 
-| ワーカー: Researcher | `claude` / `claude-opus-5-5` |
-| ワーカー: Tester | `claude` / `haiku` |
+| ワーカー: Researcher | `claude` / `claude-sonnet-5-5` |
+| ワーカー: Tester | `claude` / `claude-haiku-5-5` |
 | ワーカー: Reviewer | `codex` / `-` |
 -->
 
