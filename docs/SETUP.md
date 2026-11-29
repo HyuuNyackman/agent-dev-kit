@@ -12,6 +12,7 @@ dependencies:
     - HyuuNyackman/agent-dev-kit/skills/manager
     - HyuuNyackman/agent-dev-kit/skills/commit-rules # リポジトリ独自の版がなければ
     - HyuuNyackman/agent-dev-kit/skills/pr-rules # 同上
+    - HyuuNyackman/agent-dev-kit/skills/branch-protection # §5 のブランチ保護の適用
 ```
 
 `.claude/skills/` は `apm install` で戻すものなので、`.gitignore` に入れる。
@@ -32,15 +33,44 @@ dependencies:
 ## 4. CI と自動マージ
 
 - 再利用ワークフローを呼ぶ。自動マージは `.github/workflows/auto-merge.yml` から `agent-auto-merge.yml` を、レビューは CI の入口から `agent-claude-review.yml` を呼ぶ (書き方は各ファイルの先頭のコメント)。レビューには、Secrets の `CLAUDE_CODE_OAUTH_TOKEN` が要る。agent-dev-kit が public なら、どのリポジトリからも呼べる。private にしている場合は、呼べるのは同じ持ち主の private のリポジトリだけで、agent-dev-kit の Settings → Actions → General → Access で、持ち主のリポジトリからのアクセスを許す。
-- 呼ぶときは、タグ (`@v1`) ではなく、完全なコミット SHA で固定する (例: `agent-auto-merge.yml@<SHA> # v1.x.y`)。タグは後から動かせるため。Dependabot (`package-ecosystem: github-actions`) で、SHA の更新の PR を作らせる。
+- 呼ぶときは、タグ (`@v1`) ではなく、完全なコミット SHA で固定する (例: `agent-auto-merge.yml@<SHA> # v1.x.y`)。タグは後から動かせるため。Dependabot (`package-ecosystem: github-actions`) で、SHA の更新の PR を作らせる。この PR は、`.github/` の下の YAML の `uses:` の行だけを変えるなら、`agent-claude-review.yml` が Claude を走らせずに成功にする。ほかのファイルや行も変える Dependabot の PR は失敗になるので、人が見てマージする。
 - 必須チェックにするもの: lint・型・テスト、(DB があれば) DB のテスト、AI のレビュー (`<呼ぶ側のジョブ名> / claude-review`)。
-- リポジトリの設定で「Allow auto-merge」を有効にする。
+- リポジトリの設定で「Allow auto-merge」を有効にする (§5 のスキルが設定する)。
+- リリースの PR (`develop → main`) の本文に確認事項の要約を書くなら、`agent-release-summary.yml` を呼ぶ (書き方はファイルの先頭のコメント)。下の設定ファイルを置く。
+
+### リリースの要約の設定ファイル
+
+既定のパスは `.github/release-summary.json` (input の `config-path` で変えられる)。例は `templates/.github/release-summary.json` (Supabase を使う場合)。
+ファイルがなければ、汎用の部分 (含まれる Issue、コミットとファイルの数、ワークフロー (`.github/`) と依存の変更) だけを出す。知らないキーや型の違いがあると、ジョブを失敗にする。
+
+| キー | 型 | 既定 | 内容 |
+|---|---|---|---|
+| `issueKey` | 文字列 | なし | Issue のキー (例: `ABC`)。件名のどこかの `ABC-12`・`abc-12` を拾う。なければ、件名の先頭の `[abc-12]` か `ABC-12` だけを拾う |
+| `migrations.dir` | 文字列 | なし | マイグレーションのディレクトリ (例: `supabase/migrations`)。下の `.sql` の追加を数え、既存のファイルの変更・削除を警告にする |
+| `migrations.riskySql` | 真偽 | `true` | 足した SQL から、危ない文 (`drop`・`truncate`・`delete`・型の変更・`not null` の追加・RLS の無効化など) を探して警告にする |
+| `authPaths` | パターンの配列 | `[]` | 認証・RLS とみなすパス |
+| `configFiles` | パターンの配列 | `[]` | 本番の設定との差を確かめる設定ファイル (例: `app.json`) |
+| `dependencyFiles` | パターンの配列 | `package.json` と主なロックファイル | 依存のファイル。`package.json` は、変わった行も載せる |
+| `checks` | 文字列の配列 | `[]` | 確認の項目の最後に足す項目 (例: 「Preview で確かめた」) |
+| `sections` | `{ "title", "body" }` の配列 | `[]` | 最後に足す節 (例: 確認用のアカウントの注意) |
+
+パターンは、`/` で終わればその下のすべて、`*` は `/` 以外の 0 文字以上、`**` は `/` を含む 0 文字以上 (例: `src/features/auth/`、`**/*rls*`)。それ以外は、リポジトリのルートからのパスとの完全一致。
 
 ## 5. GitHub のブランチ保護 (AI にマージさせないための本体)
 
 - `develop`: PR 必須、必須チェック、force push と削除の禁止。承認の人数は 0 (一人の運用で、自分の PR は承認できないため)。
-- `main`: 上に加えて、管理者にも必須チェックを強制する。`develop → main` の PR は人がマージする。
+- `main`: 上に加えて、管理者にも必須チェックを強制する (`develop` では、管理者は迂回できる)。`develop → main` の PR は人がマージする。
 - `agent/*`・`feature/*` は保護しない。
+- リポジトリの設定で、自動マージを許可し、マージの後にブランチを消す。
+
+適用は、スキルの `branch-protection` で行う ([`skills/branch-protection/SKILL.md`](../skills/branch-protection/SKILL.md))。`apm.yml` に `HyuuNyackman/agent-dev-kit/skills/branch-protection` を足して `apm install` し、必須チェックの名前を `.github/branch-protection.json` (例: `templates/.github/branch-protection.json`) に書いて、リポジトリの管理者が手元で実行する。CI からは実行しない。
+
+```sh
+bash .claude/skills/branch-protection/scripts/apply.sh --dry-run .github/branch-protection.json  # 送る JSON を確かめる
+bash .claude/skills/branch-protection/scripts/apply.sh .github/branch-protection.json
+```
+
+必須チェックを足す・名前を変えるときは、設定ファイルを直して、再実行する。何度実行しても同じ結果になる。
 
 ## 6. Linear の設定
 
@@ -55,7 +85,7 @@ dependencies:
 2. リポジトリの base ref を `origin/develop` にする: `orca repo set-base-ref`
 3. ブランチ名の接頭辞 (Settings → Git) は `agent` に**しない**。人が Orca で作る worktree のブランチも `agent/` になり、push すると自動でマージされてしまう。ワーカーは spec のブランチ名に `git switch -c` で切り替える。
 4. setup のスクリプトを `<依存のインストール> && apm install --frozen` にする (プロジェクトの設定)。例: `pnpm install && apm install --frozen`。
-5. Linear をつなぐ: Orca の Settings › Integrations に Linear の API キーを入れる (または `orca linear connect`)。定期実行の precheck が `orca linear` を使う。
+5. Linear をつなぐ: Orca の Settings › Integrations に Linear の API キーを入れる (または `orca linear connect`)。Manager の定期実行の precheck (`ops/manager-precheck`) は、これを使わない。ops の bot の道具と同じく、Linear の API キーを `~/.config/agent-dev-kit/linear-api-key` から、設定を bot のフォルダの `linear-janitor.json` から読む ([`ops/README.md`](../ops/README.md))。
 6. 定期実行 (Scout・Reporter) は `docs/automations.md`。
 
 ## 8. 動作の確認

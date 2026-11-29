@@ -1,0 +1,17 @@
+{
+  "issueKey": "ABC",
+  "migrations": { "dir": "supabase/migrations", "riskySql": true },
+  "authPaths": ["src/features/auth/", "supabase/tests/", "**/*rls*", "**/*polic*"],
+  "configFiles": ["supabase/config.toml", "app.json"],
+  "dependencyFiles": ["package.json", "pnpm-lock.yaml"],
+  "checks": [
+    "統合後の状態を、Preview で確かめた",
+    "必須のチェック (E2E・DB のテスト) が通っている"
+  ],
+  "sections": [
+    {
+      "title": "確認用アカウント",
+      "body": "Preview が本番の DB に繋がるなら、確認は確認用のアカウントだけで行い、作ったデータは確認用だと分かる名前にして、後で消す。"
+    }
+  ]
+}

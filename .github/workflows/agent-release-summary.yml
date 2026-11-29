@@ -1,0 +1,94 @@
+name: Agent Release Summary
+
+# 再利用ワークフロー。リリースの PR (develop → main) の本文に、確認すべき点の要約を書く。
+# 本文のマーカー (<!-- release-summary:start --> と <!-- release-summary:end -->) の間だけを更新し、人が書いた部分は変えない。
+# 要約を作るスクリプト (scripts/ci/release-summary.mjs・update-summary-section.mjs) は、呼ばれたこのリポジトリの同じコミットから取る。
+# リポジトリに固有の点 (Issue のキー、マイグレーションなど) は、呼ぶ側の設定ファイルで渡す (形は docs/SETUP.md)。
+# 設定ファイルがなければ、汎用の部分 (Issue、ワークフロー、依存) だけを出す。
+#
+# 呼び出し側の例 (.github/workflows/release-summary.yml):
+#
+#   on:
+#     pull_request:
+#       branches: [main]
+#       types: [opened, synchronize, reopened, ready_for_review]
+#   jobs:
+#     release-summary:
+#       # タグは動かせるので、完全なコミット SHA で固定する (docs/SETUP.md の 4)。
+#       uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-release-summary.yml@<コミット SHA> # v1
+#       # with:
+#       #   config-path: .github/release-summary.json
+#       permissions:
+#         contents: read
+#         pull-requests: write
+
+on:
+  workflow_call:
+    inputs:
+      config-path:
+        description: 設定ファイルのパス (呼ぶ側のリポジトリの中)。なければ汎用の部分だけで動く。
+        type: string
+        default: .github/release-summary.json
+
+jobs:
+  summary:
+    # main 宛てで head が develop の、同じリポジトリの PR だけ。
+    if: |
+      github.event_name == 'pull_request' &&
+      github.base_ref == 'main' &&
+      github.head_ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: release-summary-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Load summary tools
+        env:
+          KIT_REPO: ${{ job.workflow_repository }}
+          KIT_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [ -z "$KIT_REPO" ] || [ -z "$KIT_SHA" ]; then
+            echo "::error::job.workflow_repository か job.workflow_sha が取れません。" && exit 1
+          fi
+          get() { gh api -H 'Accept: application/vnd.github.raw' "repos/$KIT_REPO/contents/$1?ref=$KIT_SHA"; }
+          mkdir -p "$RUNNER_TEMP/summary"
+          get scripts/ci/release-summary.mjs > "$RUNNER_TEMP/summary/release-summary.mjs"
+          get scripts/ci/update-summary-section.mjs > "$RUNNER_TEMP/summary/update-summary-section.mjs"
+
+      - name: Build summary
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CONFIG_PATH: ${{ inputs.config-path }}
+        run: |
+          if [ ! -f "$CONFIG_PATH" ]; then
+            echo "::notice::設定ファイル $CONFIG_PATH がないので、汎用の部分だけで要約を作ります。"
+          fi
+          node "$RUNNER_TEMP/summary/release-summary.mjs" "$BASE_SHA" "$HEAD_SHA" "$CONFIG_PATH" > "$RUNNER_TEMP/summary/summary.md"
+
+      - name: Update PR body
+        run: |
+          dir="$RUNNER_TEMP/summary"
+          gh pr view "$PR" --repo "$REPO" --json body --jq .body > "$dir/body.md"
+          node "$dir/update-summary-section.mjs" "$dir/body.md" "$dir/summary.md" > "$dir/new-body.md"
+          gh pr edit "$PR" --repo "$REPO" --body-file "$dir/new-body.md"
